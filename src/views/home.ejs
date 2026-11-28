@@ -1,822 +1,159 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Guade Study Buddy API Documentation</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #f4f4f4;
-        }
-        .container {
-            max-width: 800px;
-            margin: 20px auto;
-            padding: 20px;
-            background-color: #fff;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        h1, h2, h3 {
-            color: #333;
-            margin-bottom: 20px;
-        }
-        h1 {
-            font-size: 28px;
-        }
-        h2 {
-            font-size: 24px;
-            border-bottom: 1px solid #ddd;
-            padding-bottom: 10px;
-            margin-top: 30px;
-        }
-        h3 {
-            font-size: 18px;
-            margin-top: 20px;
-        }
-        p {
-            color: #555;
-            line-height: 1.6;
-            margin-bottom: 10px;
-        }
-        ul {
-            list-style: none;
-            padding: 0;
-            margin-bottom: 20px;
-        }
-        li {
-            margin-bottom: 5px;
-        }
-        a {
-            color: #0078d7;
-            text-decoration: none;
-        }
-        a:hover {
-            text-decoration: underline;
-        }
-        strong {
-            color: #222;
-        }
-        .endpoint-section {
-            margin-top: 30px;
-        }
-        .endpoint-block {
-            padding: 15px;
-            margin-bottom: 10px;
-            background-color: #f9f9f9;
-            border-radius: 5px;
-            border: 1px solid #ddd;
-        }
-        .endpoint-block h3 {
-            margin-top: 0;
-            margin-bottom: 10px;
-            font-size: 18px;
-            color: #444;
-        }
-        .endpoint-block p {
-            margin-bottom: 5px;
-        }
-        .endpoint-block strong {
-            display: inline-block;
-            min-width: 100px;
-        }
-        .endpoint-block ul {
-            margin-top: 10px;
-            padding-left: 20px;
-        }
-        .endpoint-block li {
-            margin-bottom: 5px;
-        }
-        pre {
-            background-color: #eee;
-            padding: 10px;
-            border-radius: 5px;
-            overflow-x: auto;
-            margin-bottom: 10px;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Current HTTP and Socket.IO API reference for Guade Study Buddy.">
+  <title>Guade Study Buddy API Reference</title>
+  <style>
+    :root{color-scheme:light;--ink:#192d35;--muted:#52656d;--line:#dce5e8;--accent:#086e62;--paper:#fff}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f4f7f8;color:var(--ink);font:16px/1.65 system-ui,sans-serif}a{color:var(--accent)}a:hover{text-decoration-thickness:2px}header{background:#123b38;color:#fff;padding:40px max(20px,calc((100vw - 1120px)/2))}header p{color:#d4e6e1;max-width:760px}h1{font-size:clamp(26px,4vw,40px);line-height:1.2;margin:10px 0}h2{font-size:25px;line-height:1.3}h3{font-size:18px}.eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase}main{max-width:1160px;margin:auto;padding:24px 20px 70px}nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 30px}nav a{font-size:14px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px;margin:20px 0}.note{border-left:4px solid var(--accent)}.muted{color:var(--muted)}code,pre{font:14px/1.6 ui-monospace,Consolas,monospace}code{overflow-wrap:anywhere}pre{padding:15px;background:#f0f5f5;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}label{font-weight:600}input{display:block;width:100%;font:inherit;border:1px solid #8b9fa5;border-radius:6px;padding:12px;margin:8px 0}input:focus,summary:focus-visible,a:focus-visible{outline:3px solid #e4a222;outline-offset:3px}details{border:1px solid var(--line);border-radius:8px;background:#fff;margin:10px 0}summary{cursor:pointer;padding:16px;line-height:1.5}.method{display:inline-block;min-width:70px;color:var(--accent);font:bold 12px ui-monospace,monospace}.route{font-size:14px}.summary{display:block;color:var(--muted);margin:5px 0 0 74px;font-size:14px}.detail{padding:0 20px 20px;border-top:1px solid var(--line)}.access{font-size:13px;color:var(--muted)}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}section{scroll-margin-top:20px}footer{font-size:14px;color:var(--muted);margin-top:35px}[hidden]{display:none!important}@media(max-width:550px){.panel{padding:16px}.summary{margin-left:0}.method{min-width:58px}summary{padding:12px}.route{font-size:12px}}
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Guade Study Buddy API Documentation</h1>
-        <p>Welcome to the API documentation for Guade Study Buddy, a collaborative platform that connects students for academic growth.</p>
+<header>
+  <span class="eyebrow">Developer reference · Updated 28 November 2026</span>
+  <h1>Guade Study Buddy API</h1>
+  <p>Accounts, study sessions, resources, groups, text chat and call access. This is the backend reference; the Flutter student interface is developed separately.</p>
+</header>
+<main>
+  <nav aria-label="Documentation sections">
+    <a href="#start">Getting started</a><a href="#authentication">Authentication</a><a href="#reference">HTTP endpoints</a><a href="#realtime">Socket.IO</a><a href="#files">Files</a><a href="#session-types">Session types</a><a href="#errors">Errors</a><a href="#development">Development</a>
+  </nav>
+  <section class="panel" id="start">
+    <h2>Getting started</h2>
+    <p>API origin: <code id="api-origin">Use this page's origin</code>. All endpoint paths below are relative to that origin. Use HTTPS for the deployed API.</p>
+    <p><a href="/api/health">GET /api/health</a> is public and returns <code>{ "status": "ok", "database": "connected" }</code> with HTTP 200 when MongoDB is connected; otherwise it returns 503.</p>
+    <p>Expand an endpoint for its request and response contract. <code>:id</code>, <code>:groupId</code>, <code>:userId</code> and <code>:sessionId</code> are real MongoDB ObjectId strings. Encode path/query values. Example placeholders are not working credentials or record IDs.</p>
+    <p>JSON requests use <code>Content-Type: application/json</code>. For multipart uploads, let the HTTP client generate the content type and boundary.</p>
+  </section>
+  <section class="panel" id="authentication">
+    <h2>Authentication and permissions</h2>
+    <pre>Authorization: Bearer &lt;application JWT&gt;</pre>
+    <p>Registration, password login and Google login return an application JWT valid for one hour. Registration/login use <code>user</code>; Google login/link use <code>result</code>. These response shapes are intentionally documented separately.</p>
+    <p>A Google ID token is exchanged at <code>POST /api/auth/google-login</code>; it is not the application's Bearer token. Existing unlinked accounts receive <code>409 GOOGLE_LINK_REQUIRED</code>: sign in normally, then call <code>/api/auth/google-link</code>. Never put the Google client secret or Agora certificate in a mobile app.</p>
+    <p>All API modules require a JWT except account registration/login/reset requests, Google login, health, and public GET post reads. Additional ownership/membership rules apply. Sender, creator and ownership fields come from authentication, not user-supplied identities.</p>
+    <p>Expired/revoked JWTs require signing in again; no refresh-token endpoint is implemented. Signout revokes the current token and disconnects its sockets. A successful password reset revokes previous login tokens. New passwords require at least 8 characters and at most 72 UTF-8 bytes.</p>
+    <p class="note">A password-reset request only sends an email; the password changes only when the reset endpoint is called. Reset links need the configured frontend/app destination. A localhost destination will not open a working reset screen for other users.</p>
+  </section>
+  <section id="reference">
+    <h2>HTTP endpoint reference</h2>
+    <label for="endpoint-filter">Find an endpoint</label>
+    <input id="endpoint-filter" type="search" placeholder="Search: invitations, resources, agora, POST…" autocomplete="off">
+    <p class="muted" id="endpoint-count" aria-live="polite"><%= reference.reduce((total, section) => total + section.routes.length, 0) %> HTTP endpoints, plus the health endpoint above.</p>
+    <nav aria-label="API modules"><% reference.forEach((section, index) => { %><a href="#module-<%= index %>"><%= section.name %></a><% }); %></nav>
+    <% reference.forEach((section, index) => { %>
+    <section class="api-module" id="module-<%= index %>">
+      <h3><%= section.name %></h3>
+      <% section.routes.forEach(route => { %>
+      <details class="endpoint">
+        <summary><span class="method"><%= route.method %></span><code class="route"><%= route.path %></code><span class="summary"><%= route.summary %></span></summary>
+        <div class="detail"><p class="access">Access: <%= route.access %></p><h4>Request</h4><pre><%= route.request %></pre><h4>Response</h4><p><%= route.response %></p></div>
+      </details>
+      <% }); %>
+    </section>
+    <% }); %>
+  </section>
+  <section class="panel" id="realtime">
+    <h2>Real-time text chat: Socket.IO</h2>
+    <p>Use a Socket.IO client connected to the same API origin, with the application JWT in <code>auth.token</code>. Socket.IO is not a raw WebSocket protocol. No separate provider key or group-room join is required.</p>
+    <pre>const socket = io(API_ORIGIN, {
+  auth: { token: applicationJwt },
+  transports: ['websocket']
+});
 
-        <h2>Key Features</h2>
-        <ul>
-            <li>👥 User Authentication & Authorization</li>
-            <li>📚 Study Session Management</li>
-            <li>👥 Buddy Group System</li>
-            <li>💬 Real-time Chat</li>
-            <li>📝 Posts and Comments</li>
-            <li>🔍 Search Functionality</li>
-            <li>📅 Session Scheduling</li>
-            <li>🎯 Interest-based Matching</li>
-        </ul>
+socket.on('message', message =&gt; updateDirectConversation(message));
+socket.on('groupMessage', message =&gt; updateGroupConversation(message));
 
-        <h2>Technologies Used</h2>
-        <ul>
-            <li><strong>Node.js:</strong> Runtime environment</li>
-            <li><strong>Express.js:</strong> Web framework</li>
-            <li><strong>MongoDB:</strong> NoSQL database</li>
-            <li><strong>Mongoose:</strong> ODM for MongoDB</li>
-            <li><strong>JWT:</strong> Authentication</li>
-            <li><strong>Multer:</strong> File uploads</li>
-            <li><strong>Socket.io:</strong> Real-time features</li>
-            <li><strong>Google OAuth:</strong> Social login</li>
-             <li><strong>Nodemailer:</strong> Email sending</li>
-            <li><strong>bcryptjs:</strong> Password hashing</li>
-            <li><strong>dotenv:</strong> Environment variables</li>
-            <li><strong>express-validator:</strong> Input validation</li>
-            <li><strong>Morgan:</strong> HTTP request logging</li>
-            <li><strong>Nodemon:</strong> Development server restart</li>
-            <li><strong>RESTful API:</strong> API architecture</li>
-            <li><strong>MVC Architecture:</strong> Code organization</li>
-            <li><strong>File System (fs):</strong> File management</li>
-            <li><strong>Postman:</strong> API testing</li>
-        </ul>
+socket.emit('sendMessage', {
+  recipientId: otherUserId,
+  message: 'Hello'
+}, acknowledgement =&gt; handleResult(acknowledgement));
 
-        <h2>Prerequisites</h2>
-        <ul>
-            <li>Node.js (v14 or higher)</li>
-            <li>MongoDB</li>
-            <li>npm or yarn</li>
-        </ul>
+socket.emit('sendGroupMessage', {
+  groupId: joinedGroupId,
+  message: 'Hello everyone'
+}, acknowledgement =&gt; handleResult(acknowledgement));</pre>
+    <p>Successful acknowledgement: <code>{ ok: true, message: persistedMessage }</code>. Failure: <code>{ ok: false, status, message: errorText }</code>. Without an acknowledgement callback, failures emit <code>messageError</code>. Authentication failures may disconnect the socket.</p>
+    <p>Direct events reach only sender/recipient devices. Group events reach current member devices. HTTP message creation broadcasts the same events. Deduplicate by <code>_id</code> when processing acknowledgements and events. After reconnecting, reload history through HTTP; missed events are not automatically replayed.</p>
+    <p>Messages are text, trimmed, and limited to 5,000 characters. Group members can read earlier history; removed/left members cannot retrieve it or receive future group messages. Public groups also require membership for chat. Previously downloaded content cannot be erased from a user's device.</p>
+    <p>Group user invitations are stored in the app and accepted/declined through HTTP. There is no live invitation event, typing indicator, read receipt, chat attachment, device push notification, or socket session-update broadcast implemented here.</p>
+    <h3>Voice and video: Agora</h3>
+    <p>Use <code>GET /api/sessions/sessions/:sessionId/agora-token</code> with the app JWT. Only an active session's creator or accepted participant may obtain the token. Join Agora using the returned <code>appId</code>, <code>channelName</code>, <code>token</code> and string <code>userAccount</code>. The response also includes <code>uid</code> as the same string and <code>expiresIn: 3600</code>. Media travels through Agora; Socket.IO handles text chat.</p>
+  </section>
+  <section class="panel" id="files">
+    <h2>Private resources and pictures</h2>
+    <div class="table-wrap"><table><thead><tr><th>Upload</th><th>Multipart field</th><th>Formats</th><th>Default limit</th></tr></thead><tbody>
+      <tr><td>Document</td><td><code>fileUrl</code></td><td>PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT</td><td>20 MiB</td></tr>
+      <tr><td>Video</td><td><code>videoFile</code></td><td>MP4, WebM</td><td>200 MiB</td></tr>
+      <tr><td>Profile picture</td><td><code>profilePic</code></td><td>PNG, JPEG, WebP</td><td>5 MiB</td></tr>
+    </tbody></table></div>
+    <p>Limits are server-configurable. Use the correct MIME type and file extension. Files are privately stored in Tigris, with metadata in MongoDB. Validation checks signatures/formats but does not provide malware scanning.</p>
+    <p>Articles use JSON. Article title/content are required on creation; subject/tags are optional. Documents/videos require title and their binary upload. PUT supports partial metadata, or multipart file replacement. Titles have a 200-character limit; article content 100,000 characters; up to 20 tags of 50 characters each.</p>
+    <p>Resource lists/search return <code>{ data, pagination: { page, limit, total } }</code>. Single/create/update endpoints return <code>{ data }</code>. Resource search requires <code>query</code>, spans all three categories and uses MongoDB text matching. Video duration is user metadata with <code>durationVerified: false</code>.</p>
+    <p>Fetch the file's <code>/access</code> endpoint to get <code>data.url</code> and <code>data.expiresIn</code>. Open that signed HTTPS URL without adding the app's Authorization header. Signed access defaults to 900 seconds; always use the returned lifetime and request a fresh URL when needed. Do not store a signed URL as a permanent file address.</p>
+    <p>Only the resource creator can edit/delete. If replacement returns <code>committed: true</code> and <code>cleanupPending: true</code>, the new file is already active: retry a metadata PUT to finish cleanup. If <code>outcomeUnknown: true</code>, reload before retrying. Retry the same DELETE after deletion cleanup errors.</p>
+    <p>Profiles return <code>{ result }</code>, not the resource envelope. Uploaded profile pictures include a fresh signed URL and a <code>profilePictureAccessPath</code> for authenticated renewal.</p>
+  </section>
+  <section class="panel" id="session-types">
+    <h2>Session and group behavior</h2>
+    <p>Dates use ISO 8601 timestamps with a timezone; duration is in minutes. Store/send UTC instants and display them in the student's local timezone. A session creator counts as the first participant. Approval is required for an interested student to become an accepted session participant.</p>
+    <p>Omit <code>sessionType</code> for a base StudySession. Supported creation variants:</p>
+    <ul>
+      <li><code>GroupSession</code>: also requires <code>groupName</code> and <code>groupSize</code> (2–100). Supports studyFormat, prerequisites, materials, agenda, virtualMeetingLink and recurring metadata.</li>
+      <li><code>OneOnOneSession</code>: capacity is 2. Supports preferredStudyPartner, preferredStudyTopics, preferredStudyStyle, languagePreference and virtualMeetingLink.</li>
+      <li><code>QuickSession</code>: requires <code>topicFocus</code> and <code>studyType</code> (question, concept, problem-solving or review). Supports urgency, maxDuration and virtualMeetingLink; duration cannot exceed maxDuration.</li>
+    </ul>
+    <p>An optional <code>group</code> ID associates a session with a BuddyGroup you belong to. A GroupSession's study metadata alone does not create or join a BuddyGroup. Recurring metadata is saved; automatic recurring-session creation and timed reminders are not implemented.</p>
+    <p>Owners can add registered users, invite them, or approve join requests. Group owners cannot leave or be removed; ownership transfer is not implemented. Group deletion requires associated undeleted sessions to be deleted first, and removes group messages. Leaving/removal rotates the private invitation token; public groups can still be joined again through their normal join route.</p>
+    <p>Interests/notifications are available under <code>/api/interests</code>. To cancel your own interest, use DELETE there; approval/status PUTs require the session creator. Group join requests and study-session interests are separate workflows.</p>
+  </section>
+  <section class="panel" id="errors">
+    <h2>Pagination and errors</h2>
+    <p>Paginated routes default to <code>page=1&amp;limit=20</code>, with maximum limit 100 and page 10,000. Response envelopes differ by module and are listed above; chat/post/group lists are arrays, while session/search/interest lists include totals.</p>
+    <div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody>
+      <tr><td>400</td><td>Invalid body, ID, date, pagination or other input.</td></tr>
+      <tr><td>401</td><td>Missing, invalid, expired or revoked JWT / invalid Google identity.</td></tr>
+      <tr><td>403</td><td>Ownership, invitation or membership permission denied.</td></tr>
+      <tr><td>404</td><td>Record or accessible file not found.</td></tr>
+      <tr><td>409</td><td>Duplicate/conflicting change, full session, linking requirement or state conflict.</td></tr>
+      <tr><td>413 / 415</td><td>Upload too large / unsupported or mismatched file format.</td></tr>
+      <tr><td>500 / 502 / 503</td><td>Unexpected server failure / storage failure / unavailable or unconfigured integration.</td></tr>
+    </tbody></table></div>
+    <p>Most errors include <code>message</code>; some also include <code>error</code>. Registration/login validation returns <code>{ errors: [...] }</code>. Inspect status and the actual body instead of assuming one universal envelope. A retry may duplicate a successfully saved message if its response was lost; no client idempotency key is implemented.</p>
+  </section>
+  <section class="panel" id="development">
+    <h2>Development and deployment</h2>
+    <p>Runtime: Node.js 22 (minimum 22.19). Backend: Express, MongoDB/Mongoose, JWT and Socket.IO. Storage: private Tigris through the S3 SDK. Email: Brevo HTTPS API. Calls: Agora. Google sign-in verifies ID tokens using the server/web client ID; no Google client secret is required for that flow.</p>
+    <p>Source: <a href="https://github.com/Rahelq/Guade-Study-Buddy-Backend">Rahelq/Guade-Study-Buddy-Backend</a>. See the repository's <code>.env.example</code> and <code>docs/deployment.md</code>. Configure secrets privately; never put credentials in chat, examples or mobile source.</p>
+    <pre>npm ci
+npm test -- --runInBand
+npm run dev
 
-        <h2>Installation</h2>
-        <ol>
-            <li>Clone the repository: <code>git clone <a href="https://github.com/rebiraolin/Guade_study-buddy_node.git">https://github.com/rebiraolin/Guade_study-buddy_node.git</a></code></li>
-            <li>Navigate to the directory: <code>cd study-buddy-api</code></li>
-            <li>Install dependencies: <code>npm install</code></li>
-            <li>Create a <code>.env</code> file with the following variables:
-                <pre><code>
-MONGODB_URI=mongodb://your_mongodb_uri
-JWT_SECRET=your_jwt_secret
-PORT=5000
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-EMAIL_SERVICE=your_email_service
-EMAIL_USER=your_email_username
-EMAIL_PASSWORD=your_email_password
-                </code></pre>
-            </li>
-            <li>Start the server:
-                <ul>
-                    <li>Development mode: <code>npm run dev</code></li>
-                    <li>Production mode: <code>npm start</code></li>
-                </ul>
-            </li>
-        </ol>
-
-        <div class="endpoint-section">
-            <h2>API Endpoints</h2>
-             <p>
-                All endpoints are relative to the base URL:
-                <%= base_url %>  <%# Assuming you pass this from your Node.js server %>
-            </p>
-            <h3>User Authentication Routes</h3>
-            <div class="endpoint-block">
-                <h4>POST /api/users/register</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Register a new user.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/users/login</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Log in a user and receive JWT token.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/users/forgot-password</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Request password reset via email.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/users/reset-password/:token</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Reset password using the provided token.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                    <li><code>token</code>: The password reset token.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/users/signout</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Sign out the user (requires authentication).</p>
-            </div>
-
-            <h3>Google Authentication Route</h3>
-            <div class="endpoint-block">
-                <h4>POST /api/google/google-login</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Log in or register via Google account.</p>
-            </div>
-
-            <h3>Buddy System Routes</h3>
-            <div class="endpoint-block">
-                <h4>POST /api/buddies/groups</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Create a new buddy group.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/groups</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> List all buddy groups.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/groups/:groupId</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get details of a specific buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/buddies/groups/:groupId/join</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Join a specific buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group to join.</li>
-                </ul>
-            </div>
-             <div class="endpoint-block">
-                <h4>POST /api/buddies/groups/:groupId/invite</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Invite a user to a buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/buddies/groups/:groupId/request</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Request to join a buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/groups/:groupId/requests</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> List join requests for a buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/buddies/groups/:groupId/approve</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Approve a join request to a buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/buddies/groups/:groupId/decline</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Decline a join request to a buddy group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the buddy group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/popular</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get a list of popular buddies.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/my</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get the current user's buddies.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/search</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Search for buddies.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/:userId</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get a specific user's buddy profile.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>userId</code>: The ID of the user.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/buddies/requests</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get buddy requests sent to the current user.</p>
-            </div>
-
-            <h3>Chat Routes</h3>
-            <div class="endpoint-block">
-                <h4>GET /api/chat/messages</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get chat messages (authenticated).</p>
-            </div>
-
-            <h3>Interest & Notification Routes</h3>
-            <div class="endpoint-block">
-                <h4>PUT /api/interest/test</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Test route to check if interest routes work.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/interest/:sessionId</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Express interest in a study session (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the study session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/interest/:sessionId/users/:userId</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update a user's interest status (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the study session.</li>
-                      <li><code>userId</code>: The ID of the user.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>DELETE /api/interest/:sessionId</h4>
-                <p><strong>Method:</strong> DELETE</p>
-                <p><strong>Description:</strong> Cancel user's interest in a session (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/interest/user</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get current user's interests (authenticated).</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/interest/:sessionId/all</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get all interests for a specific session (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/interest/notifications</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get user's interest-related notifications (authenticated).</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/interest/notifications/read</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Mark notifications as read (authenticated).</p>
-            </div>
-
-            <h3>Post Routes (Interest & Notifications)</h3>
-             <div class="endpoint-block">
-                <h4>PUT /api/post/test</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Test route to verify post routes work.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/post/:sessionId</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Express interest in a session (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/post/:sessionId/users/:userId</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update interest status for a user (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                      <li><code>userId</code>: The ID of the user.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>DELETE /api/post/:sessionId</h4>
-                <p><strong>Method:</strong> DELETE</p>
-                <p><strong>Description:</strong> Cancel interest in a session (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/post/user</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Retrieve user's interested sessions (authenticated).</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/post/:sessionId/all</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Retrieve all interests for a session (authenticated).</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/post/notifications</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get notifications related to interests (authenticated).</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/post/notifications/read</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Mark notifications as read (authenticated).</p>
-            </div>
-
-            <h3>Profile Route</h3>
-            <div class="endpoint-block">
-                <h4>PUT /api/profile</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Edit user profile including profile picture (authenticated, uses multipart/form-data).</p>
-            </div>
-
-            <h3>Resource Routes</h3>
-            <h4>Articles</h4>
-            <div class="endpoint-block">
-                <h4>GET /api/resources/articles</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Retrieve all articles.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/resources/articles</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Create a new article.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/resources/articles/:id</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update an article by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the article.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>DELETE /api/resources/articles/:id</h4>
-                <p><strong>Method:</strong> DELETE</p>
-                <p><strong>Description:</strong> Delete an article by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the article.</li>
-                </ul>
-            </div>
-
-            <h4>Documents</h4>
-            <div class="endpoint-block">
-                <h4>GET /api/resources/documents</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Retrieve all documents.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/resources/documents</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Upload and create a new document (file).</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/resources/documents/:id</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update a document and replace file.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the document.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>DELETE /api/resources/documents/:id</h4>
-                <p><strong>Method:</strong> DELETE</p>
-                <p><strong>Description:</strong> Delete a document by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the document.</li>
-                </ul>
-            </div>
-
-            <h4>Videos</h4>
-            <div class="endpoint-block">
-                <h4>GET /api/resources/videos</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Retrieve all videos.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>POST /api/resources/videos</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Upload and create a new video.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/resources/videos/:id</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update a video and replace file.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the video.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>DELETE /api/resources/videos/:id</h4>
-                <p><strong>Method:</strong> DELETE</p>
-                <p><strong>Description:</strong> Delete a video by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the video.</li>
-                </ul>
-            </div>
-
-            <h4>Search (resource)</h4>
-             <div class="endpoint-block">
-                <h4>GET /api/resources/search</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Search across all resources.</p>
-            </div>
-
-            <h3>Search Routes</h3>
-            <div class="endpoint-block">
-                <h4>GET /api/search/advanced</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Perform advanced search with multiple filters.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/search/text</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Full-text search across sessions.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/search/subject/:subject</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get sessions filtered by subject.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>subject</code>: The subject to filter by.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/search/course/:courseCode</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get sessions filtered by course code.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>courseCode</code>: The course code to filter by.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/search/date-range</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get sessions within a specific date range.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>startDate</code>: The start date.</li>
-                     <li><code>endDate</code>: The end date.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/search/available-spots</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get sessions that have available spots.</p>
-            </div>
-
-            <h3>Study sessions Routes</h3>
-            <h4>Filter and search routes</h4>
-             <div class="endpoint-block">
-                <h4>GET /api/study-sessions/filter/subject/:subject</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Filter sessions by subject.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>subject</code>: The subject to filter by.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/filter/course/:courseCode</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Filter sessions by course code.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>courseCode</code>: The course code to filter by.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/filter/type/:sessionType</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Filter sessions by session type.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionType</code>: The type of session to filter by.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/filter/status/:status</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong>Filter sessions by status.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>status</code>: The status of the session to filter by.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/filter/date-range?startDate&endDate</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Filter sessions within a date range.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>startDate</code>: The start date for the filter.</li>
-                     <li><code>endDate</code>: The end date for the filter.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/search/:query</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Search sessions by keyword.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>query</code>: The keyword to search for.</li>
-                </ul>
-            </div>
-
-            <h4>session managment</h4>
-            <div class="endpoint-block">
-                <h4>POST /api/study-sessions/</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Create a new study session.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get all sessions.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/:id</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get session by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/study-sessions/:id</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update session by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>DELETE /api/study-sessions/:id</h4>
-                <p><strong>Method:</strong> DELETE</p>
-                <p><strong>Description:</strong> Delete session by ID.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>id</code>: The ID of the session.</li>
-                </ul>
-            </div>
-
-            <h4>session details and updates</h4>
-            <div class="endpoint-block">
-                <h4>PUT /api/study-sessions/sessions/:sessionId/topics</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update session topics.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/study-sessions/sessions/:sessionId/group-details</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update session's group details.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-
-            <h4>Group-specfic routes</h4>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/groups/:groupId/next</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get next session for a group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the group.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/groups/:groupId/upcoming</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get upcoming sessions for a group.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>groupId</code>: The ID of the group.</li>
-                </ul>
-            </div>
-
-            <h4>Time based and interest routes</h4>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/upcoming/hour</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get upcoming sessions within the next hour.</p>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/user/interests</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get sessions the user is interested in.</p>
-            </div>
-             <div class="endpoint-block">
-                <h4>POST /api/study-sessions/:sessionId/interest</h4>
-                <p><strong>Method:</strong> POST</p>
-                <p><strong>Description:</strong> Express interest in a session.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>PUT /api/study-sessions/:sessionId/interest/:userId</h4>
-                <p><strong>Method:</strong> PUT</p>
-                <p><strong>Description:</strong> Update interest status.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                     <li><code>userId</code>: The ID of the user.</li>
-                </ul>
-            </div>
-            <div class="endpoint-block">
-                <h4>GET /api/study-sessions/:sessionId/interests</h4>
-                <p><strong>Method:</strong> GET</p>
-                <p><strong>Description:</strong> Get all interests for a session.</p>
-                 <p><strong>Parameters:</strong></p>
-                <ul>
-                     <li><code>sessionId</code>: The ID of the session.</li>
-                </ul>
-            </div>
-        </div>
-
-        <h2>Authentication</h2>
-        <p>Most endpoints require authentication.  Include the JWT token in the Authorization header:</p>
-        <p><code>Authorization: Bearer &lt;your_token&gt;</code></p>
-
-        <h2>Real-time Features</h2>
-        <p>The API uses Socket.IO for real-time features:</p>
-        <ul>
-            <li>Chat messages</li>
-            <li>Study session updates</li>
-            <li>Group notifications</li>
-        </ul>
-
-        <h2>Testing</h2>
-        <p>Run the test suite:</p>
-        <p><code>npm test</code></p>
-
-        <h2>Project Structure</h2>
-        <pre><code>
-study-buddy-api/
-├── src/
-│   ├── config/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── utils/
-│   └── views/
-├── server.js
-├── package.json
-└── README.md
-        </code></pre>
-
-        <h2>Contributing</h2>
-        <ol>
-            <li>Fork the repository</li>
-            <li>Create your feature branch (<code>git checkout -b feature/amazing-feature</code>)</li>
-            <li>Commit your changes (<code>git commit -m 'Add some amazing feature'</code>)</li>
-            <li>Push to the branch (<code>git push origin feature/amazing-feature</code>)</li>
-            <li>Open a Pull request</li>
-        </ol>
-
-        <h2>Acknowledgments</h2>
-        <ul>
-            <li>Node.js</li>
-            <li>MongoDB</li>
-            <li>Express.js</li>
-        </ul>
-    </div>
+# Docker Desktop with Linux containers must be running:
+npm run docker:build
+npm run docker:check</pre>
+    <p>MongoDB must support transactions (Atlas or a replica set). The automated tests use isolated temporary databases. Live provider scripts are separate and may create scoped test data; email sending requires an explicitly authorized test recipient.</p>
+    <p>The Docker image excludes local secrets and development dependencies. GitHub Actions runs tests and a disposable Docker HTTP/Socket.IO smoke test. Render is configured to deploy after checks pass. Its health endpoint proves database readiness, not that every external integration or mobile flow has been tested in the deployed environment.</p>
+  </section>
+  <footer>This reference lists registered HTTP routes and explicitly implemented socket events. It does not automatically call endpoints or store login credentials. The Flutter app, device notifications and reset-link screen are separate integrations.</footer>
+</main>
+<script>
+  document.getElementById('api-origin').textContent = window.location.origin;
+  const filter = document.getElementById('endpoint-filter');
+  const endpoints = [...document.querySelectorAll('.endpoint')];
+  filter.addEventListener('input', () => {
+    const query = filter.value.trim().toLowerCase();
+    let count = 0;
+    endpoints.forEach(endpoint => {
+      endpoint.hidden = !endpoint.textContent.toLowerCase().includes(query);
+      if (!endpoint.hidden) count++;
+    });
+    document.querySelectorAll('.api-module').forEach(section => {
+      section.hidden = ![...section.querySelectorAll('.endpoint')].some(endpoint => !endpoint.hidden);
+    });
+    document.getElementById('endpoint-count').textContent = count + ' matching HTTP endpoints.';
+  });
+</script>
 </body>
 </html>

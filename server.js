@@ -7,19 +7,9 @@ require("dotenv").config();
 const http = require("http");
 const { Server } = require("socket.io");
 
-// Import routes
-const studySessionRoutes = require("./src/routes/studySessionRoutes");
-const resourceRoutes = require("./src/routes/resourceRoutes");
-const userRoutes = require("./src/routes/userRoutes");
-const searchRoutes = require("./src/routes/searchRoutes");
-const interestRoutes = require("./src/routes/interestRoutes");
-const buddyRoutes = require("./src/routes/buddyRoutes");
-const googleAuthRoutes = require("./src/routes/googleAuthRoutes");
-const profileRoutes = require("./src/routes/profileRoutes");
-const chatRoutes = require("./src/routes/chatRoutes");
-const postRoutes = require("./src/routes/postRoutes");
-
-const Message = require("./src/models/Message");
+const apiRoutes = require('./src/routes/apiRoutes');
+const { buildReference } = require('./src/docs/apiReference');
+const reference = buildReference(apiRoutes);
 
 const app = express();
 const server = http.createServer(app);
@@ -42,17 +32,8 @@ app.get('/api/health', (req, res) => {
   res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'unavailable', database: connected ? 'connected' : 'disconnected' });
 });
 
-// Use routes
-app.use("/api/users", userRoutes);
-app.use("/api/resources", resourceRoutes);
-app.use("/api/sessions", studySessionRoutes);
-app.use("/api/search", searchRoutes);
-app.use("/api/interests", interestRoutes);
-app.use("/api/buddies", buddyRoutes);
-app.use("/api/auth", googleAuthRoutes);
-app.use("/api/profile", profileRoutes); 
-app.use("/api/chat", chatRoutes);
-app.use("/api/posts", postRoutes);
+// The same mounted routes supply the public API reference.
+for (const [, prefix, router] of apiRoutes) app.use(prefix, router);
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "src", "views"));
@@ -63,8 +44,7 @@ app.use("/api/resources", require("./src/controllers/resourceController").errorH
 app.use(require('./src/utils/apiHelpers').errorHandler);
 
 app.get("/", (req, res) => {
-	const baseUrl = `${req.protocol}://${req.get("host")}`;
-	res.render("home", { base_url: baseUrl });
+	res.render("home", { reference });
 });
 
 app.set('io', io);

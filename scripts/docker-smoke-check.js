@@ -41,6 +41,12 @@ async function run() {
     assert(port, 'Published loopback port missing');
     const base = 'http://127.0.0.1:' + port;
     await waitFor(async () => (await fetch(base + '/api/health', { signal: AbortSignal.timeout(2000) })).ok, 'container readiness');
+    const reference = await fetch(base + '/');
+    assert.equal(reference.status, 200);
+    const html = await reference.text();
+    assert(html.includes('Guade Study Buddy API Reference'));
+    assert(html.includes('/api/chat/groups/:groupId/messages'));
+    assert(!html.includes('/api/study-sessions/'));
     assert.equal((await fetch(base + '/api/resources/articles')).status, 401);
     async function post(path, body, token, expected) {
       const response = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
