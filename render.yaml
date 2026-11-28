@@ -2,14 +2,14 @@
 services:
   - type: web
     name: guade-study-buddy-backend
-    runtime: node
+    runtime: docker
     plan: free
-    buildCommand: npm ci --omit=dev
-    startCommand: npm start
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: checksPass
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_VERSION
-        value: "22"
       - key: NODE_ENV
         value: production
       - key: MONGO_URI
@@ -47,4 +47,6 @@ services:
       - key: AGORA_APP_ID
         sync: false
       - key: AGORA_APP_CERTIFICATE
+        sync: false
+      - key: GOOGLE_CLIENT_ID
         sync: false

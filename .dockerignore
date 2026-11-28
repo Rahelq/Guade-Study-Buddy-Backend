@@ -1,0 +1,14 @@
+# Only runtime inputs enter the build context.
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!server.js
+!src/
+!src/**
+# Protect against future credentials accidentally added under src.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/node_modules

@@ -306,3 +306,8 @@ See [verified workflows, API changes and remaining integration setup](docs/backe
 Group text messaging, member management and in-app invitations are documented
 in [docs/group-chat.md](docs/group-chat.md). Run `npm run chat:test-live` for
 the real Atlas/Socket.IO acceptance check with generated test accounts.
+# Deployment
+
+Use the [Docker, GitHub Actions and Render guide](docs/deployment.md) for the
+current deployment process. Build with `npm run docker:build`, then verify the
+production container with `npm run docker:check` (Docker Desktop/Linux required).

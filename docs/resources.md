@@ -156,6 +156,10 @@ These tests do not certify live Atlas connectivity, Tigris credentials, cloud de
 
 ## Render and Atlas
 
+Current deployment instructions: [Docker, CI and Render](deployment.md).
+The notes below include historical native Node rehearsals. The current
+Blueprint uses the production Dockerfile and deploys after GitHub checks pass.
+
 1. Use a supported Node release (22.19+). Production build: npm ci --omit=dev; start: npm start. Omitting development packages avoids downloading a test MongoDB binary during deployment. Run the full test suite in development/CI before deployment. Configure environment variables in Render's dashboard separately from local .env. Render supplies PORT; keep server binding as existing.
 2. Set Atlas URI, JWT secret and all Tigris settings. Retain existing module settings. Do not upload .env or put secrets in build commands.
 3. Create a least-privilege Atlas database user, configure the Atlas network access list for the deployment's outbound addresses, and verify TLS connectivity from Render. Run the read-only maintenance command there, review/migrate records and prepare text indexes before enabling Resources traffic.

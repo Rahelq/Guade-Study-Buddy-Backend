@@ -16,7 +16,9 @@
     "email:check": "node --use-system-ca scripts/email-delivery-check.js",
     "agora:check": "node --use-system-ca scripts/agora-token-check.js",
     "agora:test-call": "node --use-system-ca scripts/agora-call-check.js",
-    "chat:test-live": "node --use-system-ca scripts/group-chat-live-check.js"
+    "chat:test-live": "node --use-system-ca scripts/group-chat-live-check.js",
+    "docker:build": "docker build --pull -t guade-backend:local .",
+    "docker:check": "node scripts/docker-smoke-check.js"
   },
   "keywords": [],
   "author": "",
