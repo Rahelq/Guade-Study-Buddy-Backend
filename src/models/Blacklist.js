@@ -6,5 +6,7 @@ const blacklistSchema = new mongoose.Schema({
   userId: { type: String },
   ipAddress: { type: String },
 });
+blacklistSchema.index({ token: 1 });
+blacklistSchema.index({ expires: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = mongoose.model('Blacklist', blacklistSchema);

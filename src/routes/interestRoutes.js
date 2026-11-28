@@ -1,39 +1,12 @@
-const express = require('express');
-const router = express.Router();
-const interestController = require('../controllers/interestController');
-const { authenticate } = require('../middleware/userMiddleware');
-
-// Test route
-router.put('/test', (req, res) => {
-  res.json({ message: 'Test route works!' });
-});
-
-// Interest management routes
-router.post('/:sessionId', authenticate, interestController.expressInterest);
-router.put(
-  '/:sessionId/users/:userId',
-  authenticate,
-  interestController.updateInterestStatus
-);
-router.delete('/:sessionId', authenticate, interestController.cancelInterest);
-
-router.get('/user', authenticate, interestController.getUserInterests);
-router.get(
-  '/:sessionId/all',
-  authenticate,
-  interestController.getSessionInterests
-);
-
-// Notification routes
-router.get(
-  '/notifications',
-  authenticate,
-  interestController.getUserNotifications
-);
-router.put(
-  '/notifications/read',
-  authenticate,
-  interestController.markNotificationsAsRead
-);
-
+const router = require('express').Router();
+const c = require('../controllers/interestController');
+router.use(require('../middleware/authMiddleware'));
+router.get('/user', c.getUserInterests);
+router.get('/notifications', c.getUserNotifications);
+router.put('/notifications/read', c.markNotificationsAsRead);
+router.post('/:sessionId', c.expressInterest);
+router.put('/:sessionId/users/:userId', c.updateInterestStatus);
+router.delete('/:sessionId', c.cancelInterest);
+router.get('/:sessionId/all', c.getSessionInterests);
+router.use(require('../utils/apiHelpers').errorHandler);
 module.exports = router;

@@ -6,3 +6,6 @@ uploads
 .vscode/
 coverage/
 .env.*
+!.env.example
+
+.tmp/

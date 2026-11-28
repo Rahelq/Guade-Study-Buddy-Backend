@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 
 const studySessionSchema = new mongoose.Schema({
+  group: { type: mongoose.Schema.Types.ObjectId, ref: 'BuddyGroup', index: true },
+  location: { type: String, trim: true, maxlength: 200 },
+  deletedAt: { type: Date, default: null, index: true },
   title: {
     type: String,
     required: true,
@@ -37,6 +40,7 @@ const studySessionSchema = new mongoose.Schema({
   },
   currentParticipants: {
     type: Number,
+    min: 1,
     default: 1, // Including creator
     index: true // For filtering by current participants
   },
@@ -47,6 +51,8 @@ const studySessionSchema = new mongoose.Schema({
   },
   duration: {
     type: Number, // in minutes
+    min: 1,
+    max: 1440,
     required: true,
     index: true // For filtering by duration
   },
@@ -76,6 +82,8 @@ const studySessionSchema = new mongoose.Schema({
   },
   maxParticipants: {
   type: Number,
+  min: 1,
+  max: 100,
   default: 10 // or your preferred default
 },
   tags: [{
@@ -207,4 +215,4 @@ studySessionSchema.statics.advancedSearch = function(filters, page = 1, limit = 
 
 const StudySession = mongoose.model('StudySession', studySessionSchema);
 
-module.exports = StudySession; 
+module.exports = StudySession;

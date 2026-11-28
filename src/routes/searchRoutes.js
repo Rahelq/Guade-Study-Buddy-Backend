@@ -25,4 +25,5 @@ router.get('/date-range', searchController.getSessionsByDateRange);
 // Get sessions with available spots
 router.get('/available-spots', searchController.getSessionsWithSpots);
 
+router.use(require('../utils/apiHelpers').errorHandler);
 module.exports = router;

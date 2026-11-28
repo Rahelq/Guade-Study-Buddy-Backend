@@ -25,7 +25,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
 	cors: {
-		origin: "http://localhost:3000",
+		origin: (process.env.FRONTEND_URL || 'http://localhost:3000').split(',').map(value => value.trim()),
 		methods: ["GET", "POST"],
 	},
 });
@@ -34,22 +34,13 @@ const PORT = process.env.PORT || 5000;
 // Middleware
 app.use(cors());
 app.use(express.json());
-app.use(morgan("dev"));
+app.use(morgan('dev', {skip: req => req.path.startsWith('/api/users/reset-password/')}));
 
-// Connect to MongoDB
-mongoose
-	.connect(process.env.MONGO_URI || process.env.MONGODB_URI)
-	.then(() => console.log("Connected to MongoDB"))
-	.catch((err) => {
-		console.error("Could not connect to MongoDB:", err.message);
-
-		if (err.reason?.servers) {
-			for (const [address, server] of err.reason.servers) {
-				console.error("Server:", address);
-				console.error("Server error:", server.error?.message);
-			}
-		}
-	});
+// Readiness reflects the shared MongoDB connection used by every module.
+app.get('/api/health', (req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+  res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'unavailable', database: connected ? 'connected' : 'disconnected' });
+});
 
 // Use routes
 app.use("/api/users", userRoutes);
@@ -67,51 +58,39 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "src", "views"));
 
 // Error handling middleware
-app.use((err, req, res, next) => {
-	console.error(err.stack);
-	res.status(500).json({ error: "Something went wrong!" });
-});
+// Includes JSON parser errors raised before the resource router is reached.
+app.use("/api/resources", require("./src/controllers/resourceController").errorHandler);
+app.use(require('./src/utils/apiHelpers').errorHandler);
 
 app.get("/", (req, res) => {
 	const baseUrl = `${req.protocol}://${req.get("host")}`;
 	res.render("home", { base_url: baseUrl });
 });
 
-io.on("connection", (socket) => {
-	console.log("a user connected:", socket.id);
-	socket.on("joinRoom", (room) => {
-		socket.join(room);
-		console.log(`User ${socket.id} joined room ${room}`);
-	});
-	socket.on("sendMessage", async (data) => {
-		const { sender, recipient, message, room } = data;
-		try {
-			const newMessage = new Message({
-				sender,
-				recipient,
-				message,
-			});
-			await newMessage.save();
-			io.to(room).emit("message", {
-				sender,
-				recipient,
-				message,
-				timestamp: newMessage.timestamp,
-			});
-		} catch (error) {
-			console.error("Error saving/sending message:", error);
-		}
-	});
-	socket.on("disconnect", () => {
-		console.log("user disconnected:", socket.id);
-	});
-});
+app.set('io', io);
+require('./src/socket/chatSocket')(io);
 
 // 404 handler
 app.use((req, res) => {
 	res.status(404).json({ error: "Route not found" });
 });
 
-server.listen(PORT, () => {
-	console.log(`Server running on http://localhost:${PORT}`);
-});
+async function start() {
+  try {
+    await mongoose.connect(process.env.MONGO_URI || process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    console.log('Connected to MongoDB');
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(PORT, () => {
+        server.removeListener('error', reject);
+        console.log(`Server running on http://localhost:${PORT}`);
+        resolve();
+      });
+    });
+  } catch (error) {
+    console.error('Server startup failed', { type: error.name, code: error.code });
+    await mongoose.disconnect();
+    process.exitCode = 1;
+  }
+}
+start();

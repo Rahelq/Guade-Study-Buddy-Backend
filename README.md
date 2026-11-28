@@ -40,7 +40,7 @@ Key Key Features
 
 ## 📋 Prerequisites
 
-- Node.js (v14 or higher)
+- Node.js (v22.19 or higher)
 - MongoDB
 - npm or yarn
 ## ⚙️ Installation
@@ -153,7 +153,7 @@ npm start
 
 ### Resource Routes
 
-   Articles 
+   Articles
 
 | Method | Endpoint                      | Description             |
 | ------ | ----------------------------- | ----------------------- |
@@ -162,7 +162,7 @@ npm start
 | PUT    | `/api/resources/articles/:id` | Update an article by ID |
 | DELETE | `/api/resources/articles/:id` | Delete an article by ID |
 
-  Documents 
+  Documents
 
 | Method | Endpoint                       | Description                             |
 | ------ | ------------------------------ | --------------------------------------- |
@@ -171,7 +171,7 @@ npm start
 | PUT    | `/api/resources/documents/:id` | Update a document and replace file      |
 | DELETE | `/api/resources/documents/:id` | Delete a document by ID                 |
 
-  Videos 
+  Videos
 
 | Method | Endpoint                    | Description                     |
 | ------ | --------------------------- | ------------------------------- |
@@ -197,8 +197,8 @@ npm start
 | GET    | `/api/search/date-range`         | Get sessions within a specific date range     |
 | GET    | `/api/search/available-spots`    | Get sessions that have available spots        |
 
-### Study sessions Routes 
-    Filter and search routes 
+### Study sessions Routes
+    Filter and search routes
 
 | Method | Endpoint                                                  | Description                         |
 | ------ | --------------------------------------------------------- | ----------------------------------- |
@@ -209,7 +209,7 @@ npm start
 | GET    | `/api/study-sessions/filter/date-range?startDate&endDate` | Filter sessions within a date range |
 | GET    | `/api/study-sessions/search/:query`                       | Search sessions by keyword          |
 
-   session managment 
+   session managment
 
 | Method | Endpoint                  | Description                |
 | ------ | ------------------------- | -------------------------- |
@@ -220,26 +220,26 @@ npm start
 | DELETE | `/api/study-sessions/:id` | Delete session by ID       |
 
 Video Call Sessions Management
-| **Method** | **Endpoint**                           | **Description**                                          | 
+| **Method** | **Endpoint**                           | **Description**                                          |
 | ---------- | -------------------------------------- | -------------------------------------------------------- |
-| `GET`      | `/api/sessions/:sessionId/agora-token` | Generate Agora token for a specific session (video call) |   
+| `GET`      | `/api/sessions/:sessionId/agora-token` | Generate Agora token for a specific session (video call) |
 
 
-   session details and updates 
+   session details and updates
 
 | Method | Endpoint                                                | Description                    |
 | ------ | ------------------------------------------------------- | ------------------------------ |
 | PUT    | `/api/study-sessions/sessions/:sessionId/topics`        | Update session topics          |
 | PUT    | `/api/study-sessions/sessions/:sessionId/group-details` | Update session's group details |
 
-  Group- specfic routes 
+  Group- specfic routes
 
 | Method | Endpoint                                       | Description                       |
 | ------ | ---------------------------------------------- | --------------------------------- |
 | GET    | `/api/study-sessions/groups/:groupId/next`     | Get next session for a group      |
 | GET    | `/api/study-sessions/groups/:groupId/upcoming` | Get upcoming sessions for a group |
 
-   Time based and interest routes 
+   Time based and interest routes
 
 | Method | Endpoint                                          | Description                                |
 | ------ | ------------------------------------------------- | ------------------------------------------ |
@@ -291,3 +291,18 @@ study-buddy-api/
 - Node.js community
 - MongoDB team
 - Express.js contributors
+
+
+## Resources module
+
+See [Resources API, migration, testing and deployment](docs/resources.md) for the secured resource workflow.
+
+
+## Whole-backend verification
+
+See [verified workflows, API changes and remaining integration setup](docs/backend-verification.md).
+# Group chat
+
+Group text messaging, member management and in-app invitations are documented
+in [docs/group-chat.md](docs/group-chat.md). Run `npm run chat:test-live` for
+the real Atlas/Socket.IO acceptance check with generated test accounts.

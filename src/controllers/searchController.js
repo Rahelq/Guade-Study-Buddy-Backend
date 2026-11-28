@@ -1,218 +1,141 @@
 const StudySession = require('../models/StudySession');
-const OneOnOneSession = require('../models/OneOnOneSession');
-const GroupSession = require('../models/GroupSession');
-const QuickSession = require('../models/QuickSession');
-
-// Advanced search with multiple filters
-exports.advancedSearch = async (req, res) => {
-  try {
-    const {
-      page = 1,
-      limit = 10,
-      subject,
-      courseCode,
-      status = 'active',
-      sessionType,
-      startDate,
-      endDate,
-      minDuration,
-      maxDuration,
-      location,
-      hasSpots,
-      search,
-      sortBy = 'dateTime',
-      sortOrder = 'asc'
-    } = req.query;
-
-    // Build filters object
-    const filters = {
-      subject,
-      courseCode,
-      status,
-      sessionType,
-      startDate,
-      endDate,
-      minDuration: minDuration ? parseInt(minDuration) : undefined,
-      maxDuration: maxDuration ? parseInt(maxDuration) : undefined,
-      location,
-      hasSpots: hasSpots === 'true',
-      search
-    };
-
-    // Determine sort direction
-    const sortOptions = {};
-    sortOptions[sortBy] = sortOrder === 'desc' ? -1 : 1;
-    filters.sortBy = sortOptions;
-
-    // Execute search
-    const sessions = await StudySession.advancedSearch(
-      filters,
-      parseInt(page),
-      parseInt(limit)
-    );
-
-    // Get total count for pagination
-    const count = await StudySession.countDocuments(filters);
-
-    res.json({
-      sessions,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
-      totalResults: count
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+const service = require('../services/sessionService');
+const { wrap, fail, string, id, paging } = require('../utils/apiHelpers');
+async function queryFor(req, defaults = {}) {
+  const input = { ...defaults, ...req.query };
+  const filter = await service.visibility(req.user.id);
+  for (const key of ['subject', 'courseCode'])
+    if (input[key] !== undefined) filter[key] = string(input[key], key, 200);
+  if (input.status !== undefined) {
+    if (!['active', 'completed', 'cancelled'].includes(input.status))
+      throw fail(400, 'Invalid status');
+    filter.status = input.status;
   }
-};
-
-// Search by text query
-exports.textSearch = async (req, res) => {
-  try {
-    const { query, page = 1, limit = 10 } = req.query;
-
-    if (!query) {
-      return res.status(400).json({ error: 'Search query is required' });
-    }
-
-    const searchResults = await StudySession.find(
-      { $text: { $search: query } },
-      { score: { $meta: 'textScore' } }
+  if (input.creator !== undefined)
+    filter.creator = id(input.creator, 'creator ID');
+  if (input.sessionType !== undefined) {
+    if (
+      ![
+        'StudySession',
+        'GroupSession',
+        'OneOnOneSession',
+        'QuickSession',
+      ].includes(input.sessionType)
     )
-      .populate('creator', 'name email')
-      .sort({ score: { $meta: 'textScore' } })
-      .limit(parseInt(limit))
-      .skip((parseInt(page) - 1) * parseInt(limit))
-      .exec();
-
-    const count = await StudySession.countDocuments({ $text: { $search: query } });
-
-    res.json({
-      results: searchResults,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
-      totalResults: count
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+      throw fail(400, 'Invalid sessionType');
+    filter.__t =
+      input.sessionType === 'StudySession'
+        ? { $exists: false }
+        : input.sessionType;
   }
-};
-
-// Get sessions by subject
-exports.getSessionsBySubject = async (req, res) => {
-  try {
-    const { subject, page = 1, limit = 10 } = req.params;
-
-    const sessions = await StudySession.find({ subject })
-      .populate('creator', 'name email')
-      .sort({ dateTime: 1 })
-      .limit(parseInt(limit))
-      .skip((parseInt(page) - 1) * parseInt(limit))
-      .exec();
-
-    const count = await StudySession.countDocuments({ subject });
-
-    res.json({
-      sessions,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
-      totalResults: count
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
-// Get sessions by course code
-exports.getSessionsByCourse = async (req, res) => {
-  try {
-    const { courseCode, page = 1, limit = 10 } = req.params;
-
-    const sessions = await StudySession.find({ courseCode })
-      .populate('creator', 'name email')
-      .sort({ dateTime: 1 })
-      .limit(parseInt(limit))
-      .skip((parseInt(page) - 1) * parseInt(limit))
-      .exec();
-
-    const count = await StudySession.countDocuments({ courseCode });
-
-    res.json({
-      sessions,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
-      totalResults: count
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
-// Get sessions by date range
-exports.getSessionsByDateRange = async (req, res) => {
-  try {
-    const { startDate, endDate, page = 1, limit = 10 } = req.query;
-
-    if (!startDate || !endDate) {
-      return res.status(400).json({ error: 'Both startDate and endDate are required' });
-    }
-
-    const sessions = await StudySession.find({
-      dateTime: {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate)
+  if (input.search !== undefined)
+    filter.$text = { $search: string(input.search, 'search', 200) };
+  if (input.startDate !== undefined || input.endDate !== undefined) {
+    filter.dateTime = {};
+    for (const [key, operator] of [
+      ['startDate', '$gte'],
+      ['endDate', '$lte'],
+    ])
+      if (input[key] !== undefined) {
+        if (
+          typeof input[key] !== 'string' ||
+          !Number.isFinite(Date.parse(input[key]))
+        )
+          throw fail(400, 'Invalid date range');
+        filter.dateTime[operator] = new Date(input[key]);
       }
-    })
-      .populate('creator', 'name email')
-      .sort({ dateTime: 1 })
-      .limit(parseInt(limit))
-      .skip((parseInt(page) - 1) * parseInt(limit))
-      .exec();
-
-    const count = await StudySession.countDocuments({
-      dateTime: {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate)
-      }
-    });
-
-    res.json({
-      sessions,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
-      totalResults: count
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (
+      filter.dateTime.$gte &&
+      filter.dateTime.$lte &&
+      filter.dateTime.$gte > filter.dateTime.$lte
+    )
+      throw fail(400, 'Invalid date range');
   }
-};
-
-// Get sessions with available spots
-exports.getSessionsWithSpots = async (req, res) => {
-  try {
-    const { page = 1, limit = 10 } = req.query;
-
-    const sessions = await StudySession.find({
-      currentParticipants: { $lt: mongoose.model('StudySession').maxParticipants },
-      status: 'active'
-    })
-      .populate('creator', 'name email')
-      .sort({ dateTime: 1 })
-      .limit(parseInt(limit))
-      .skip((parseInt(page) - 1) * parseInt(limit))
-      .exec();
-
-    const count = await StudySession.countDocuments({
-      currentParticipants: { $lt: mongoose.model('StudySession').maxParticipants },
-      status: 'active'
-    });
-
-    res.json({
-      sessions,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
-      totalResults: count
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+  if (input.minDuration !== undefined || input.maxDuration !== undefined) {
+    filter.duration = {};
+    if (input.minDuration !== undefined)
+      filter.duration.$gte = service.positive(
+        input.minDuration,
+        'minDuration',
+        1440
+      );
+    if (input.maxDuration !== undefined)
+      filter.duration.$lte = service.positive(
+        input.maxDuration,
+        'maxDuration',
+        1440
+      );
+    if (
+      filter.duration.$gte &&
+      filter.duration.$lte &&
+      filter.duration.$gte > filter.duration.$lte
+    )
+      throw fail(400, 'Invalid duration range');
   }
-}; 
+  if (input.hasSpots !== undefined) {
+    if (!['true', 'false'].includes(input.hasSpots))
+      throw fail(400, 'Invalid hasSpots');
+    if (input.hasSpots === 'true')
+      filter.$expr = { $lt: ['$currentParticipants', '$maxParticipants'] };
+  }
+  if (input.location !== undefined)
+    filter.location = string(input.location, 'location', 200);
+  return filter;
+}
+async function list(req, res, options = {}) {
+  const { page, limit, skip } = paging(req.query);
+  const filter = await queryFor(req, options.defaults);
+  const key = req.query.sortBy || 'dateTime';
+  if (!['dateTime', 'createdAt', 'duration', 'title'].includes(key))
+    throw fail(400, 'Invalid sortBy');
+  if (
+    req.query.sortOrder !== undefined &&
+    !['asc', 'desc'].includes(req.query.sortOrder)
+  )
+    throw fail(400, 'Invalid sortOrder');
+  const sort = options.text
+    ? { score: { $meta: 'textScore' }, _id: 1 }
+    : { [key]: req.query.sortOrder === 'desc' ? -1 : 1, _id: 1 };
+  const [rows, totalResults] = await Promise.all([
+    StudySession.find(
+      filter,
+      options.text ? { score: { $meta: 'textScore' } } : undefined
+    )
+      .select('-interestedUsers')
+      .populate('creator', 'name email')
+      .sort(sort)
+      .skip(skip)
+      .limit(limit),
+    StudySession.countDocuments(filter),
+  ]);
+  res.json({
+    [options.text ? 'results' : 'sessions']: rows,
+    totalPages: Math.ceil(totalResults / limit),
+    currentPage: page,
+    totalResults,
+  });
+}
+exports.listSessions = wrap((req, res) => list(req, res));
+exports.advancedSearch = wrap((req, res) =>
+  list(req, res, { defaults: { status: 'active' } })
+);
+exports.textSearch = wrap((req, res) => {
+  req.query.search = string(req.query.query, 'query', 200);
+  return list(req, res, { text: true });
+});
+exports.getSessionsBySubject = wrap((req, res) => {
+  req.query.subject = req.params.subject;
+  return list(req, res);
+});
+exports.getSessionsByCourse = wrap((req, res) => {
+  req.query.courseCode = req.params.courseCode;
+  return list(req, res);
+});
+exports.getSessionsByDateRange = wrap((req, res) => {
+  if (!req.query.startDate || !req.query.endDate)
+    throw fail(400, 'Both startDate and endDate are required');
+  return list(req, res);
+});
+exports.getSessionsWithSpots = wrap((req, res) =>
+  list(req, res, { defaults: { hasSpots: 'true', status: 'active' } })
+);

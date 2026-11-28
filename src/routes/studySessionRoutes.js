@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const studySessionController = require('../controllers/studySessionController');
 const { authenticate } = require('../middleware/userMiddleware'); // ✅ destructure authenticate
-const { RtcTokenBuilder, RtcRole } = require('agora-access-token');
 // Apply authentication middleware to all routes
 router.use(authenticate); // ✅ now this is a function
 
@@ -21,7 +20,6 @@ router.get(
 );
 router.get(
   '/sessions/:sessionId/agora-token',
-  authenticate,
   studySessionController.generateAgoraToken
 );
 router.put(
@@ -87,4 +85,5 @@ router.get('/:id', studySessionController.getSessionById);
 router.put('/:id', studySessionController.updateSession);
 router.delete('/:id', studySessionController.deleteSession);
 
+router.use(require('../utils/apiHelpers').errorHandler);
 module.exports = router;

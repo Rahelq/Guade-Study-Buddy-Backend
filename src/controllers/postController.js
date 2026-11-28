@@ -1,264 +1,115 @@
-// File: src/controllers/postController.js
+const mongoose = require('mongoose');
 const Post = require('../models/Post');
 const User = require('../models/User');
-const mongoose = require('mongoose');
-
-// @desc    Create a new post
-// @route   POST /api/posts
-// @access  Private
-exports.createPost = async (req, res) => {
-  try {
-    const { content } = req.body;
-    const user = req.user;
-
-    if (!content) {
-      return res.status(400).json({ message: 'Content is required' });
-    }
-
-    const newPost = new Post({
-      user: user.id,
-      content,
-    });
-
-    const savedPost = await newPost.save();
-
-    res.status(201).json(savedPost);
-  } catch (error) {
-    console.error('Create Post Error:', error);
-    res
-      .status(500)
-      .json({ message: 'Error creating post', error: error.message });
-  }
-};
-
-// @desc    Get all posts
-// @route   GET /api/posts
-// @access  Public
-exports.getPosts = async (req, res) => {
-  try {
-    const posts = await Post.find()
-      .populate('user', 'name avatar profilePic')
-      .sort({ createdAt: -1 });
-    res.status(200).json(posts);
-  } catch (error) {
-    console.error('Get Posts Error:', error);
-    res.status(500).json({ message: 'Error fetching posts' });
-  }
-};
-
-// @desc    Get a single post by ID
-// @route   GET /api/posts/:id
-// @access  Public
-exports.getPostById = async (req, res) => {
-  const { id } = req.params;
-  try {
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid Post ID' });
-    }
-    const post = await Post.findById(id).populate(
-      'user',
-      'name avatar profilePic'
+const { wrap, fail, id, string, paging } = require('../utils/apiHelpers');
+async function load(value) {
+  const post = await Post.findById(id(value, 'post ID'));
+  if (!post) throw fail(404, 'Post not found');
+  return post;
+}
+exports.createPost = wrap(async (req, res) =>
+  res
+    .status(201)
+    .json(
+      await Post.create({
+        user: req.user.id,
+        content: string(req.body.content, 'content', 10000),
+      })
+    )
+);
+exports.getPosts = wrap(async (req, res) => {
+  const { limit, skip } = paging(req.query);
+  res.json(
+    await Post.find()
+      .populate('user', 'name profilePic')
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+  );
+});
+exports.getPostById = wrap(async (req, res) => {
+  const post = await load(req.params.id);
+  await post.populate('user', 'name profilePic');
+  res.json(post);
+});
+exports.updatePost = wrap(async (req, res) => {
+  req.post.content = string(req.body.content, 'content', 10000);
+  await req.post.save();
+  res.json(req.post);
+});
+exports.deletePost = wrap(async (req, res) => {
+  await mongoose.connection.transaction(async (transaction) => {
+    await Post.deleteOne(
+      { _id: req.post._id, user: req.user.id },
+      { session: transaction }
     );
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-    res.status(200).json(post);
-  } catch (error) {
-    console.error('Get Post by ID Error', error);
-    res
-      .status(500)
-      .json({ message: 'Error fetching post', error: error.message });
-  }
-};
-
-// @desc    Update a post by ID
-// @route   PUT /api/posts/:id
-// @access  Private (requires ownership)
-exports.updatePost = async (req, res) => {
-  try {
-    const { content } = req.body;
-    const post = req.post;
-
-    if (!content) {
-      return res.status(400).json({ message: 'Content is required' });
-    }
-
-    post.content = content;
-    const updatedPost = await post.save();
-    res.status(200).json(updatedPost);
-  } catch (error) {
-    console.error('Update Post Error:', error);
-    res.status(500).json({ message: 'Error updating post' });
-  }
-};
-
-// @desc    Delete a post by ID
-// @route   DELETE /api/posts/:id
-// @access  Private (requires ownership)
-exports.deletePost = async (req, res) => {
-  try {
-    const post = req.post;
-    await post.deleteOne();
-    res.status(200).json({ message: 'Post deleted successfully' });
-  } catch (error) {
-    console.error('Delete Post Error:', error);
-    res.status(500).json({ message: 'Error deleting post' });
-  }
-};
-
-// @desc    Like/Unlike a post
-// @route   PUT /api/posts/:id/like
-// @access  Private
-exports.likePost = async (req, res) => {
-  try {
-    const postId = req.params.id;
-    const userId = req.user.id;
-
-    const post = await Post.findById(postId);
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-
-    // Check if the user has already liked the post
-    if (post.likes.includes(userId)) {
-      post.likes = post.likes.filter((id) => id.toString() !== userId);
-      await post.save();
-      res
-        .status(200)
-        .json({ message: 'Post unliked', likes: post.likes.length });
-    } else {
-      post.likes.push(userId);
-      await post.save();
-      res.status(200).json({ message: 'Post liked', likes: post.likes.length });
-    }
-  } catch (error) {
-    console.error('Like Post Error:', error);
-    res.status(500).json({ message: 'Error liking/unliking post' });
-  }
-};
-
-
-// @desc    Add a comment to a post
-// @route   POST /api/posts/:id/comments
-// @access  Private
-exports.addComment = async (req, res) => {
-    try {
-        const postId = req.params.id;
-        const userId = req.user.id;
-        const { text } = req.body;
-
-        if (!text) {
-            return res.status(400).json({ message: 'Comment text is required' });
-        }
-
-        const post = await Post.findById(postId);
-        if (!post) {
-            return res.status(404).json({ message: 'Post not found' });
-        }
-
-        const newComment = {
-            user: userId,
-            text,
-            createdAt: new Date(),
-        };
-
-        post.comments.push(newComment);
-        await post.save();
-
-        const populatedPost = await Post.findById(postId).populate('comments.user', 'name avatar profilePic');
-        const lastComment = populatedPost.comments[populatedPost.comments.length - 1];
-        res.status(201).json(lastComment);
-    } catch (error) {
-        console.error("Add Comment Error:", error);
-        res.status(500).json({ message: 'Error adding comment' });
-    }
-};
-
-// @desc    Delete a comment from a post
-// @route   DELETE /api/posts/:post_id/comments/:comment_id
-// @access  Private (Comment owner or Post owner)
-exports.deleteComment = async (req, res) => {
-    try {
-        const { post_id, comment_id } = req.params;
-        const userId = req.user.id;
-
-        const post = await Post.findById(post_id);
-        if (!post) {
-            return res.status(404).json({ message: 'Post not found' });
-        }
-
-        const commentIndex = post.comments.findIndex(
-            (comment) => comment._id.toString() === comment_id
-        );
-
-        if (commentIndex === -1) {
-            return res.status(404).json({ message: 'Comment not found' });
-        }
-
-        const comment = post.comments[commentIndex];
-
-        if (comment.user.toString() !== userId && post.user.toString() !== userId) {
-            return res.status(403).json({ message: 'Not authorized to delete this comment' });
-        }
-
-        post.comments.splice(commentIndex, 1);
-        await post.save();
-
-        res.status(200).json({ message: 'Comment deleted successfully' });
-    } catch (error) {
-        console.error("Delete Comment Error:", error);
-        res.status(500).json({ message: 'Error deleting comment' });
-    }
-};
-
-// @desc    Save/Unsave a post
-// @route   PUT /api/posts/:id/save
-// @access  Private
-exports.savePost = async (req, res) => {
-    try {
-        const postId = req.params.id;
-        const userId = req.user.id;
-
-        const user = await User.findById(userId);
-
-        if (!user) {
-            return res.status(404).json({ message: 'User not found' });
-        }
-
-        if (user.savedPosts.includes(postId)) {
-            user.savedPosts = user.savedPosts.filter(id => id.toString() !== postId);
-            await user.save();
-            res.status(200).json({ message: 'Post unsaved' });
-        } else {
-            user.savedPosts.push(postId);
-            await user.save();
-            res.status(200).json({ message: 'Post saved' });
-        }
-    } catch (error) {
-        console.error("Save Post Error:", error);
-        res.status(500).json({ message: 'Error saving/unsaving post' });
-    }
-};
-
-// @desc    Increment share count for a post
-// @route   PUT /api/posts/:id/share
-// @access  Private
-exports.sharePost = async (req, res) => {
-    try {
-        const postId = req.params.id;
-        const userId = req.user.id;
-
-        const post = await Post.findById(postId);
-        if (!post) {
-            return res.status(404).json({ message: 'Post not found' });
-        }
-
-        post.shares = (post.shares || 0) + 1;
-        await post.save();
-
-        res.status(200).json({ message: 'Post shared successfully', shares: post.shares });
-    } catch (error) {
-        console.error("Share Post Error:", error);
-        res.status(500).json({ message: 'Error sharing post' });
-    }
-};
+    await User.updateMany(
+      { savedPosts: req.post._id },
+      { $pull: { savedPosts: req.post._id } },
+      { session: transaction }
+    );
+  });
+  res.json({ message: 'Post deleted successfully' });
+});
+exports.likePost = wrap(async (req, res) => {
+  const post = await load(req.params.id);
+  const liked = post.likes.some((value) => String(value) === req.user.id);
+  const updated = await Post.findByIdAndUpdate(
+    post._id,
+    liked
+      ? { $pull: { likes: req.user.id } }
+      : { $addToSet: { likes: req.user.id } },
+    { new: true }
+  );
+  if (!updated) throw fail(404, 'Post not found');
+  res.json({
+    message: liked ? 'Post unliked' : 'Post liked',
+    likes: updated.likes.length,
+  });
+});
+exports.addComment = wrap(async (req, res) => {
+  const text = string(req.body.text, 'text', 2000);
+  const post = await Post.findByIdAndUpdate(
+    id(req.params.id, 'post ID'),
+    { $push: { comments: { user: req.user.id, text } } },
+    { new: true, runValidators: true }
+  ).populate('comments.user', 'name profilePic');
+  if (!post) throw fail(404, 'Post not found');
+  res.status(201).json(post.comments[post.comments.length - 1]);
+});
+exports.deleteComment = wrap(async (req, res) => {
+  const post = await load(req.params.post_id);
+  const commentId = id(req.params.comment_id, 'comment ID');
+  const comment = post.comments.id(commentId);
+  if (!comment) throw fail(404, 'Comment not found');
+  if (String(comment.user) !== req.user.id && String(post.user) !== req.user.id)
+    throw fail(403, 'Only the comment or post creator can delete this comment');
+  const result = await Post.updateOne(
+    { _id: post._id, 'comments._id': commentId },
+    { $pull: { comments: { _id: commentId } } }
+  );
+  if (!result.modifiedCount) throw fail(404, 'Comment not found');
+  res.json({ message: 'Comment deleted successfully' });
+});
+exports.savePost = wrap(async (req, res) => {
+  const post = await load(req.params.id);
+  const removed = await User.findOneAndUpdate(
+    { _id: req.user.id, savedPosts: post._id },
+    { $pull: { savedPosts: post._id } }
+  );
+  if (!removed)
+    await User.updateOne(
+      { _id: req.user.id },
+      { $addToSet: { savedPosts: post._id } }
+    );
+  res.json({ message: removed ? 'Post unsaved' : 'Post saved' });
+});
+exports.sharePost = wrap(async (req, res) => {
+  const post = await Post.findByIdAndUpdate(
+    id(req.params.id, 'post ID'),
+    { $inc: { shares: 1 } },
+    { new: true }
+  );
+  if (!post) throw fail(404, 'Post not found');
+  res.json({ message: 'Post shared successfully', shares: post.shares });
+});

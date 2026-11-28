@@ -36,9 +36,13 @@ const registerUser = async (req, res) => {
     await user.save();
 
     // Generate token
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '1h',
-    });
+    const token = jwt.sign(
+      { userId: user._id, tokenVersion: user.tokenVersion || 0 },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: '1h',
+      }
+    );
 
     // Respond
     res.status(201).json({
@@ -52,6 +56,10 @@ const registerUser = async (req, res) => {
       token,
     });
   } catch (error) {
+    if (error.code === 11000)
+      return res
+        .status(409)
+        .json({ message: 'Email or username already registered.' });
     console.error('Error during registration:', error);
     res.status(500).json({ message: 'An error occurred during registration.' });
   }
@@ -68,16 +76,18 @@ const loginUser = async (req, res) => {
     if (!isPasswordValid) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '1h',
+    const token = jwt.sign(
+      { userId: user._id, tokenVersion: user.tokenVersion || 0 },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: '1h',
+      }
+    );
+    res.status(200).json({
+      message: 'Login successful!',
+      user: { id: user._id, username: user.username, email: user.email },
+      token,
     });
-    res
-      .status(200)
-      .json({
-        message: 'Login successful!',
-        user: { id: user._id, username: user.username, email: user.email },
-        token,
-      });
   } catch (error) {
     console.error('Error during login: ', error);
     res.status(500).json({ message: 'An error occurred during login.' });
@@ -87,7 +97,11 @@ const loginUser = async (req, res) => {
 const forgotPassword = async (req, res) => {
   const { email } = req.body;
 
-  if (!email) {
+  if (
+    typeof email !== 'string' ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254
+  ) {
     return res.status(400).json({ message: 'Email is required' });
   }
 
@@ -99,14 +113,20 @@ const forgotPassword = async (req, res) => {
     // but don't confirm if the user was found.
     if (!user) {
       console.log(`Attempted forgot password for non-existent email: ${email}`);
-      return res.status(200).json({ message: 'If a user with that email exists, a password reset link has been sent.' });
+      return res.status(200).json({
+        message:
+          'If a user with that email exists, a password reset link has been sent.',
+      });
     }
 
     // Generate a unique reset token
     const resetToken = crypto.randomBytes(32).toString('hex'); // Use 32 bytes for more entropy
 
     // Set token and expiry on the user document
-    user.resetPasswordToken = resetToken;
+    user.resetPasswordToken = crypto
+      .createHash('sha256')
+      .update(resetToken)
+      .digest('hex');
     user.resetPasswordExpires = Date.now() + 3600000; // 1 hour expiry
 
     // Save the updated user document
@@ -119,12 +139,20 @@ const forgotPassword = async (req, res) => {
     // Make sure sendResetPasswordEmail handles actual email sending (e.g., Nodemailer)
     await sendResetPasswordEmail(user.email, resetLink);
 
-    console.log(`Password reset email sent to ${user.email}`);
-    res.status(200).json({ message: 'If a user with that email exists, a password reset link has been sent.' });
-
+    res.status(200).json({
+      message:
+        'If a user with that email exists, a password reset link has been sent.',
+    });
   } catch (error) {
-    console.error('Forgot password error:', error);
-    res.status(500).json({ message: 'Error processing password reset request' });
+    if (typeof email === 'string')
+      await User.updateOne(
+        { email },
+        { $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 } }
+      ).catch(() => {});
+    res.status(503).json({
+      message:
+        'Password reset email service unavailable. Please try again later.',
+    });
   }
 };
 
@@ -133,7 +161,7 @@ const resetPassword = async (req, res) => {
   const { password, confirmPassword } = req.body;
 
   // Basic password validation
-  if (!password || !confirmPassword) {
+  if (typeof password !== 'string' || typeof confirmPassword !== 'string') {
     return res
       .status(400)
       .json({ message: 'Password and confirm password are required' });
@@ -141,17 +169,26 @@ const resetPassword = async (req, res) => {
   if (password !== confirmPassword) {
     return res.status(400).json({ message: 'Passwords do not match' });
   }
-  if (password.length < 6) {
-    return res
-      .status(400)
-      .json({ message: 'Password must be at least 6 characters' });
+  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({
+      message:
+        'Password must have at least 8 characters and at most 72 UTF-8 bytes',
+    });
   }
 
   try {
     // Find the user by the reset token and check if it's expired
     // Use select('+resetPasswordToken +resetPasswordExpires') if they are selected: false in schema
     const user = await User.findOne({
-      resetPasswordToken: token,
+      $or: [
+        {
+          resetPasswordToken: crypto
+            .createHash('sha256')
+            .update(token)
+            .digest('hex'),
+        },
+        { resetPasswordToken: token },
+      ],
       resetPasswordExpires: { $gt: Date.now() }, // Check if token is still valid
     });
 
@@ -169,18 +206,20 @@ const resetPassword = async (req, res) => {
     user.password = hashedPassword;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     user.isGoogleUser = false; // Assume setting password means they are no longer purely a Google user
 
     // Save the updated user document
     await user.save();
 
-    console.log(`Password reset successfully for user: ${user.email}`);
-    res
-      .status(200)
-      .json({
-        message:
-          'Password reset successfully. You can now log in with your new password.',
-      });
+    req.app
+      .get('io')
+      ?.in('user:' + user.id)
+      .disconnectSockets(true);
+    res.status(200).json({
+      message:
+        'Password reset successfully. You can now log in with your new password.',
+    });
   } catch (error) {
     console.error('Reset password error:', error);
     res.status(500).json({ message: 'Error resetting password' });
@@ -188,8 +227,6 @@ const resetPassword = async (req, res) => {
 };
 
 const signout = async (req, res) => {
-  console.log('Signout function reached'); // Debug log
-
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
 
@@ -204,9 +241,14 @@ const signout = async (req, res) => {
     await Blacklist.create({
       token,
       expires,
-      userId: decoded.userId, // Corrected to userId from decoded payload
+      userId: req.user.id, // Corrected to userId from decoded payload
       ipAddress: req.ip,
     });
+    const io = req.app.get('io');
+    if (io)
+      for (const socket of await io.in('user:' + req.user.id).fetchSockets()) {
+        if (socket.data.token === token) socket.disconnect(true);
+      }
 
     res.status(202).json({ message: 'Signout successful' });
   } catch (err) {

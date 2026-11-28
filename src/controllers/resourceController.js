@@ -1,326 +1,138 @@
 const Article = require('../models/article');
-const mongoose = require('mongoose');
 const Document = require('../models/document');
 const Video = require('../models/video');
-const multer = require('multer');
-const path = require('path');
-const fsPromises = require('fs/promises');
-const fs = require('fs'); // For existsSync
-const fsSync = require('fs');
-
-// Configure multer for file storage
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        let uploadDir = 'uploads/';
-        if (file.fieldname === 'videoFile') {
-            uploadDir = 'uploads/videos/';
-        }
-        cb(null, uploadDir);
-    },
-    filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-        cb(
-            null,
-            file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname)
-        );
-    },
+const mongoose = require('mongoose');
+const storage = require('../services/storageService');
+const { fail, metadata, pagination, text } = require('../utils/resourceValidation');
+const models = { articles: Article, documents: Document, videos: Video };
+const visible = { deletionPending: { $ne: true } };
+const serialize = (doc, category) => {
+  const value = doc.toObject ? doc.toObject() : { ...doc };
+  for (const field of ['objectKey', 'pendingDeleteKeys', 'deletionPending', 'fileUrl', 'videoUrl', 'author', 'uploadedBy', '__v']) delete value[field];
+  return { ...value, category, ...(category === 'videos' ? { durationVerified: false } : {}) };
+};
+exports.serialize = serialize;
+exports.wrap = fn => async (req, res, next) => {
+  try { await fn(req, res, next); } catch (error) { next(error); }
+  finally { if (req.cleanupUpload) await req.cleanupUpload(); }
+};
+exports.requireResource = (category, owner = false) => exports.wrap(async (req, res, next) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) throw fail(400, 'Invalid resource ID');
+  const resource = await models[category].findById(req.params.id).select('+pendingDeleteKeys +deletionPending');
+  if (!resource || (!owner && resource.deletionPending)) throw fail(404, 'Resource not found');
+  if (owner && (!resource.createdBy || String(resource.createdBy) !== req.user.id)) throw fail(403, 'Only the creator can change this resource');
+  req.resource = resource;
+  next();
 });
-
-const uploadMiddleware = multer({ storage: storage });
-
-const getArticles = async (req, res) => {
-    try {
-        const articles = await Article.find();
-        res.status(200).json(articles);
-    } catch (error) {
-        console.error('Error fetching articles:', error);
-        res.status(500).json({ message: 'Failed to fetch articles' });
+async function cleanup(resource) {
+  const remaining = [];
+  for (const key of resource.pendingDeleteKeys || []) {
+    try { await storage.remove(key); } catch (_) { remaining.push(key); }
+  }
+  resource.pendingDeleteKeys = remaining;
+  await resource.save();
+  if (remaining.length) throw fail(502, 'Change saved, but old-file cleanup is pending; retry the operation', { committed: true, cleanupPending: true });
+}
+async function rollbackUpload(Model, uploaded) {
+  // A lost database acknowledgement does not prove the write failed. Preserve
+  // bytes if the new key is referenced, or if the DB cannot confirm its state.
+  try {
+    if (await Model.exists({ objectKey: uploaded.objectKey })) {
+      throw fail(503, 'Database acknowledgement failed; reload resources before retrying', { outcomeUnknown: true });
     }
-};
-
-const createArticle = async (req, res) => {
-    try {
-        const newArticle = new Article(req.body);
-        const savedArticle = await newArticle.save();
-        res.status(201).json(savedArticle); // 201 Created status code
-    } catch (error) {
-        console.error('Error creating article:', error);
-        res.status(500).json({ message: 'Failed to create article' });
+  } catch (error) {
+    if (error.status) throw error;
+    console.warn('Resource upload requires reconciliation', { objectKey: uploaded.objectKey });
+    throw fail(503, 'Database outcome could not be confirmed; reload resources before retrying', { outcomeUnknown: true });
+  }
+  try { await storage.remove(uploaded.objectKey); }
+  catch (_) { console.warn('Resource rollback cleanup failed', { objectKey: uploaded.objectKey }); }
+}
+exports.list = category => exports.wrap(async (req, res) => {
+  const { page, limit, skip } = pagination(req.query);
+  const [rows, total] = await Promise.all([models[category].find(visible).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit), models[category].countDocuments(visible)]);
+  res.json({ data: rows.map(row => serialize(row, category)), pagination: { page, limit, total } });
+});
+exports.get = category => exports.wrap(async (req, res) => {
+  res.json({ data: serialize(req.resource, category) });
+});
+exports.access = category => exports.wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ data: { ...serialize(req.resource, category), ...await storage.signedUrl(req.resource, category) } });
+});
+exports.create = category => exports.wrap(async (req, res) => {
+  const fields = metadata(req.body, category, true);
+  if (category !== 'articles' && !req.file) throw fail(400, 'A file is required');
+  let uploaded;
+  if (req.file) uploaded = await storage.upload(req.file, category);
+  try {
+    const resource = await models[category].create({ ...fields, ...uploaded, createdBy: req.user.id });
+    res.status(201).json({ data: serialize(resource, category) });
+  } catch (error) {
+    if (uploaded) await rollbackUpload(models[category], uploaded);
+    throw error;
+  }
+});
+exports.update = category => exports.wrap(async (req, res) => {
+  const resource = req.resource;
+  if (resource.deletionPending) throw fail(409, 'Deletion is pending; retry DELETE');
+  if (resource.pendingDeleteKeys?.length) await cleanup(resource);
+  const fields = metadata(req.body, category);
+  if (!Object.keys(fields).length && !req.file) throw fail(400, 'Supply at least one editable field');
+  const oldKey = resource.objectKey;
+  let uploaded;
+  if (req.file) uploaded = await storage.upload(req.file, category);
+  Object.assign(resource, fields, uploaded);
+  if (uploaded && oldKey) resource.pendingDeleteKeys.push(oldKey);
+  try { await resource.save(); }
+  catch (error) {
+    if (uploaded) await rollbackUpload(models[category], uploaded);
+    throw error;
+  }
+  if (resource.pendingDeleteKeys?.length) await cleanup(resource);
+  res.json({ data: serialize(resource, category) });
+});
+exports.remove = category => exports.wrap(async (req, res) => {
+  const resource = req.resource;
+  if (category === 'articles') {
+    await resource.deleteOne();
+  } else {
+    // Commit a hidden tombstone before deleting objects. Retries remain owner-only.
+    if (!resource.deletionPending) {
+      resource.deletionPending = true;
+      if (resource.objectKey) resource.pendingDeleteKeys.push(resource.objectKey);
+      await resource.save();
     }
-};
-const updateArticle = async (req, res) => {
-    const { id } = req.params;
-    try {
-        const updatedArticle = await Article.findByIdAndUpdate(id, req.body, {
-            new: true,
-        });
-        if (!updatedArticle) {
-            return res.status(404).json({ message: 'Article not found' });
-        }
-        res.status(200).json(updatedArticle);
-    } catch (error) {
-        console.error('Error updating article:', error);
-        res.status(500).json({ message: 'Failed to update article' });
-    }
-};
-const deleteArticle = async (req, res) => {
-    const { id } = req.params;
-    try {
-        const deletedArticle = await Article.findByIdAndDelete(id);
-        if (!deletedArticle) {
-            return res.status(404).json({ message: 'Article not found' });
-        }
-        res.status(200).json({ message: 'Article deleted successfully' });
-    } catch (error) {
-        console.error('Error deleting article:', error);
-        res.status(500).json({ message: 'Failed to delete article' });
-    }
-};
-const createDocument = async (req, res) => {
-    try {
-        if (!req.file) {
-            return res.status(400).json({ message: 'Please upload a document file' });
-        }
-
-        const newDocument = new Document({
-            title: req.body.title, // Ensure title comes from the request body
-            fileUrl: `/uploads/${req.file.filename}`, // Correct use of template literal
-            uploadedBy: req.body.uploadedBy,
-            fileType: req.body.fileType,
-            subject: req.body.subject,
-        });
-
-        const savedDocument = await newDocument.save();
-        res.status(201).json(savedDocument);
-    } catch (error) {
-        console.error('Error creating document:', error);
-        res.status(500).json({ message: 'Failed to create document' });
-    }
-};
-const createVideo = async (req, res) => {
-    try {
-        if (!req.file) {
-            return res.status(400).json({ message: 'Please upload a video file' });
-        }
-
-        const newVideo = new Video({
-            title: req.body.title,
-            videoUrl: `/uploads/videos/${req.file.filename}`, // Store the path to the uploaded video
-            uploadedBy: req.body.uploadedBy,
-            duration: req.body.duration,
-            subject: req.body.subject,
-        });
-
-        const savedVideo = await newVideo.save();
-        res.status(201).json(savedVideo);
-    } catch (error) {
-        console.error('Error creating video:', error);
-        res.status(500).json({ message: 'Failed to create video' });
-    }
-};
-
-const getDocuments = async (req, res) => {
-    try {
-        const documents = await Document.find();
-        res.status(200).json(documents);
-    } catch (error) {
-        console.error('Error fetching documents:', error);
-        res.status(500).json({ message: 'Failed to fetch documents' });
-    }
-};
-const updateDocument = async (req, res) => {
-    const { id } = req.params;
-    console.log('Updating document with ID:', id);
-    try {
-        const existingDocument = await Document.findById(id);
-        if (!existingDocument) {
-            return res.status(404).json({ message: 'Document not found' });
-        }
-        console.log('Existing document:', existingDocument);
-
-        let updatedFields = { ...req.body };
-        console.log('Request body:', req.body);
-
-        if (req.file) {
-            const oldFilePath = path.join(__dirname, '..', existingDocument.fileUrl);
-            console.log('Old document path:', oldFilePath);
-
-            if (fsSync.existsSync(oldFilePath)) {
-                try {
-                    await fsPromises.unlink(oldFilePath);
-                    console.log('Old document file deleted.');
-                } catch (unlinkErr) {
-                    console.warn('Error deleting old document file:', unlinkErr.message);
-                }
-            } else {
-                console.warn('Old document file does not exist:', oldFilePath);
-            }
-            updatedFields.fileUrl = `/uploads/${req.file.filename}`; // Correct use of template literal
-        }
-
-        console.log('Updated fields before saving:', updatedFields);
-
-        const updatedDocument = await Document.findByIdAndUpdate(
-            id,
-            updatedFields,
-            {
-                new: true,
-                runValidators: true,
-            }
-        );
-
-        console.log('Result of findByIdAndUpdate:', updatedDocument);
-
-        if (!updatedDocument) {
-            return res
-                .status(500)
-                .json({ message: 'Failed to update document in the database' });
-        }
-
-        res.status(200).json(updatedDocument);
-    } catch (error) {
-        console.error('Error updating document:', error);
-        if (error.name === 'CastError') {
-            return res.status(400).json({ message: 'Invalid document ID' });
-        } else if (error.name === 'ValidationError') {
-            return res.status(400).json({ message: error.message });
-        }
-        res.status(500).json({ message: 'Failed to update document' });
-    }
-};
-const deleteDocument = async (req, res) => {
-    const { id } = req.params;
-    try {
-        if (!mongoose.Types.ObjectId.isValid(id)) {
-            return res.status(400).json({ message: 'Invalid ID format' });
-        }
-
-        const deletedDocument = await Document.findByIdAndDelete(id);
-        if (!deletedDocument) {
-            return res.status(404).json({ message: 'Document not found' });
-        }
-
-        // Only attempt to delete the file if it exists
-        const filePath = path.join(__dirname, '..', deletedDocument.fileUrl || '');
-        if (deletedDocument.fileUrl && fs.existsSync(filePath)) {
-            await fsPromises.unlink(filePath);
-        }
-
-        res.status(200).json({ message: 'Document deleted successfully' });
-    } catch (error) {
-        console.error('Error deleting document:', error);
-        res.status(500).json({ message: 'Failed to delete document' });
-    }
-};
-const getVideos = async (req, res) => {
-    try {
-        const videos = await Video.find();
-        res.status(200).json(videos);
-    } catch (error) {
-        console.error('Error fetching videos:', error);
-        res.status(500).json({ message: 'Failed to fetch videos' });
-    }
-};
-const updateVideo = async (req, res) => {
-    const { id } = req.params;
-
-    try {
-        const existingVideo = await Video.findById(id);
-        if (!existingVideo) {
-            return res.status(404).json({ message: 'Video not found' });
-        }
-
-        let updatedFields = { ...req.body };
-
-        if (req.file) {
-            const oldFilePath = path.join(__dirname, '..', existingVideo.videoUrl);
-            console.log('Old video path:', oldFilePath);
-
-            if (fsSync.existsSync(oldFilePath)) {
-                try {
-                    await fsPromises.unlink(oldFilePath);
-                    console.log('Old video deleted successfully.');
-                } catch (err) {
-                    console.warn('Could not delete old video file:', err.message);
-                }
-            } else {
-                console.warn('Old video file does not exist:', oldFilePath);
-            }
-
-            updatedFields.videoUrl = `/uploads/videos/${req.file.filename}`;
-        }
-
-        const updatedVideo = await Video.findByIdAndUpdate(id, updatedFields, {
-            new: true,
-        });
-
-        res.status(200).json(updatedVideo);
-    } catch (error) {
-        console.error('Error updating video:', error);
-        res.status(500).json({ message: 'Failed to update video' });
-    }
-};
-const deleteVideo = async (req, res) => {
-    const { id } = req.params;
-
-    try {
-        const deletedVideo = await Video.findByIdAndDelete(id);
-        if (!deletedVideo) {
-            return res.status(404).json({ message: 'Video not found' });
-        }
-
-        const filePath = path.join(__dirname, '..', deletedVideo.videoUrl);
-        console.log('Old video path:', filePath);
-
-        if (fsSync.existsSync(filePath)) {
-            try {
-                await fsPromises.unlink(filePath);
-                console.log('Video file deleted from server.');
-            } catch (unlinkErr) {
-                console.warn('Could not delete video file:', unlinkErr.message);
-            }
-        } else {
-            console.warn('Old video file does not exist:', filePath);
-        }
-
-        res.status(200).json({ message: 'Video deleted successfully' });
-    } catch (error) {
-        console.error('Error deleting video:', error);
-        res.status(500).json({ message: 'Failed to delete video' });
-    }
-};
-
-const searchResources = async (req, res) => {
-    const { query } = req.query;
-    if (!query) {
-        return res.status(400).json({ message: 'Search query is required' });
-    }
-
-    try {
-        const articles = await Article.find({ $text: { $search: query } });
-        const documents = await Document.find({ $text: { $search: query } });
-        const videos = await Video.find({ $text: { $search: query } });
-
-        const results = [...articles, ...documents, ...videos];
-        res.status(200).json(results);
-    } catch (error) {
-        console.error('Error searching resources:', error);
-        res.status(500).json({ message: 'Failed to search resources' });
-    }
-};
-
-module.exports = {
-    getArticles,
-    createArticle,
-    updateArticle,
-    deleteArticle,
-    getDocuments,
-    createDocument,
-    updateDocument,
-    deleteDocument,
-    getVideos,
-    createVideo,
-    updateVideo,
-    deleteVideo,
-    searchResources,
+    await cleanup(resource);
+    await resource.deleteOne();
+  }
+  res.json({ message: 'Resource deleted successfully' });
+});
+exports.searchResources = exports.wrap(async (req, res) => {
+  const query = text(req.query.query, 'Search query', 200, true).normalize('NFKC');
+  const { page, limit, skip } = pagination(req.query);
+  const filter = { ...visible, $text: { $search: query } };
+  // One global page, ordered by category then newest. Fetch only the overlapping slice.
+  const counts = await Promise.all(Object.values(models).map(Model => Model.countDocuments(filter)));
+  const data = [];
+  let offset = skip;
+  let remaining = limit;
+  for (const [i, category] of Object.keys(models).entries()) {
+    if (offset >= counts[i]) { offset -= counts[i]; continue; }
+    const rows = await models[category].find(filter).sort({ createdAt: -1, _id: -1 }).skip(offset).limit(remaining);
+    data.push(...rows.map(row => serialize(row, category)));
+    remaining -= rows.length;
+    offset = 0;
+    if (!remaining) break;
+  }
+  res.json({ data, pagination: { page, limit, total: counts.reduce((a, b) => a + b, 0) } });
+});
+exports.errorHandler = (error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON' });
+  if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ message: 'File exceeds the configured size limit' });
+  if (error.name === 'MulterError') return res.status(400).json({ message: 'Invalid multipart upload' });
+  if (['ValidationError', 'CastError'].includes(error.name)) return res.status(400).json({ message: 'Invalid resource data' });
+  if (error.name === 'VersionError') return res.status(409).json({ message: 'Resource changed; reload and retry' });
+  res.status(error.status || 500).json({ message: error.status ? error.message : 'Resource operation failed', ...(error.details || {}) });
 };

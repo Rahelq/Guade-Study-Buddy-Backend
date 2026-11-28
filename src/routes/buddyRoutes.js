@@ -1,22 +1,30 @@
-const express = require('express');
-const router = express.Router();
-const buddyController = require('../controllers/buddyController');
-
-// BuddyGroup endpoints
-router.post('/groups', buddyController.createBuddyGroup);
-router.get('/groups', buddyController.listBuddyGroups);
-router.get('/groups/:groupId', buddyController.getBuddyGroupDetails);
-router.post('/groups/:groupId/join', buddyController.joinBuddyGroup);
-router.post('/groups/:groupId/invite', buddyController.inviteToBuddyGroup);
-router.post('/groups/:groupId/request', buddyController.requestToJoinBuddyGroup);
-router.get('/groups/:groupId/requests', buddyController.listBuddyGroupRequests);
-router.post('/groups/:groupId/approve', buddyController.approveBuddyGroupRequest);
-router.post('/groups/:groupId/decline', buddyController.declineBuddyGroupRequest);
-
-router.get('/popular', buddyController.getPopularBuddies);
-router.get('/my', buddyController.getMyBuddies);
-router.get('/search', buddyController.searchBuddies);
-router.get('/:userId', buddyController.getBuddyProfile);
-router.get('/requests', buddyController.getBuddyRequests);
-
-module.exports = router; 
+const router = require('express').Router();
+const controller = require('../controllers/buddyController');
+const membership = require('../controllers/groupMembershipController');
+router.use(require('../middleware/authMiddleware'));
+router.post('/groups', controller.createBuddyGroup);
+router.get('/groups', controller.listBuddyGroups);
+router.get('/groups/mine', membership.mine);
+router.get('/groups/invitations', membership.invitations);
+router.post('/groups/:groupId/invitations', membership.invite);
+router.post('/groups/:groupId/invitations/accept', membership.accept);
+router.post('/groups/:groupId/invitations/decline', membership.decline);
+router.post('/groups/:groupId/members', membership.add);
+router.delete('/groups/:groupId/members/:userId', membership.remove);
+router.post('/groups/:groupId/leave', membership.leave);
+router.get('/groups/:groupId', controller.getBuddyGroupDetails);
+router.put('/groups/:groupId', controller.updateBuddyGroup);
+router.delete('/groups/:groupId', controller.deleteBuddyGroup);
+router.post('/groups/:groupId/join', controller.joinBuddyGroup);
+router.post('/groups/:groupId/invite', controller.inviteToBuddyGroup);
+router.post('/groups/:groupId/request', controller.requestToJoinBuddyGroup);
+router.get('/groups/:groupId/requests', controller.listBuddyGroupRequests);
+router.post('/groups/:groupId/approve', controller.approveBuddyGroupRequest);
+router.post('/groups/:groupId/decline', controller.declineBuddyGroupRequest);
+router.get('/popular', controller.getPopularBuddies);
+router.get('/my', controller.getMyBuddies);
+router.get('/search', controller.searchBuddies);
+router.get('/requests', controller.getBuddyRequests);
+router.get('/:userId', controller.getBuddyProfile);
+router.use(require('../utils/apiHelpers').errorHandler);
+module.exports = router;

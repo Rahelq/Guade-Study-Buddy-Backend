@@ -1,9 +1,9 @@
-const express = require('express');
-const router = express.Router();
-const chatController = require('../controllers/chatController');
-const { authenticate } = require('../middleware/userMiddleware'); // Import only the authenticate middleware
-
-//Get messages route
-router.get('/messages', authenticate, chatController.getMessages);
-
+const router = require('express').Router();
+const controller = require('../controllers/chatController');
+router.use(require('../middleware/authMiddleware'));
+router.get('/messages', controller.getMessages);
+router.post('/messages', controller.sendMessage);
+router.get('/groups/:groupId/messages', controller.getGroupMessages);
+router.post('/groups/:groupId/messages', controller.sendGroupMessage);
+router.use(require('../utils/apiHelpers').errorHandler);
 module.exports = router;

@@ -54,6 +54,15 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    savedPosts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
+    tokenVersion: { type: Number, default: 0, min: 0 },
+    profileFile: {
+      objectKey: String,
+      originalFilename: String,
+      mimeType: String,
+      fileSize: Number,
+    },
+    profilePendingDeleteKeys: { type: [String], default: [], select: false },
     // --- Existing Optional Fields ---
     major: { type: String, required: false }, // Explicitly mark as not required
     year: { type: String, required: false },
@@ -79,6 +88,7 @@ const userSchema = new mongoose.Schema(
       default: false,
       required: false,
     },
+    googleSubject: { type: String, trim: true, select: false },
     preferences: {
       studyFormat: {
         type: String,
@@ -112,6 +122,9 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+// Existing password accounts have no subject. One account per Google identity.
+userSchema.index({ googleSubject: 1 }, { unique: true, sparse: true });
+
 // Hash password before saving
 // userSchema.pre('save', async function (next) {
 //   if (!this.isModified('password')) return next();
@@ -122,7 +135,7 @@ const userSchema = new mongoose.Schema(
 
 // Generate auth token
 userSchema.methods.generateAuthToken = function () {
-  return jwt.sign({ userId: this._id.toString() }, process.env.JWT_SECRET, {
+  return jwt.sign({ userId: this._id.toString(), tokenVersion: this.tokenVersion || 0 }, process.env.JWT_SECRET, {
     expiresIn: '1h', // Changed to 1h for consistency with login
   });
 };
@@ -136,6 +149,11 @@ userSchema.methods.comparePassword = async function (password) {
 userSchema.methods.toJSON = function () {
   const user = this.toObject();
   delete user.password;
+  delete user.resetPasswordToken;
+  delete user.resetPasswordExpires;
+  delete user.profileFile;
+  delete user.profilePendingDeleteKeys;
+  delete user.googleSubject;
   return user;
 };
 

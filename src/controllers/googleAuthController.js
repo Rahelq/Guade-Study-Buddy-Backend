@@ -1,66 +1,91 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const { verifyGoogleToken } = require('../utils/googleAuth');
-const crypto = require('crypto');
+const { randomBytes } = require('crypto');
+
+async function identity(req, res) {
+  res.set('Cache-Control', 'no-store');
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    res.status(503).json({ message: 'Google sign-in is not configured' });
+    return;
+  }
+  const token = req.body?.token;
+  if (typeof token !== 'string' || !token.trim() || token.length > 16384) {
+    res.status(400).json({ message: 'Google ID token is required' });
+    return;
+  }
+  try {
+    // The Google library verifies signature, audience, issuer and expiry.
+    const payload = await verifyGoogleToken(token);
+    if (!payload || payload.email_verified !== true ||
+        typeof payload.sub !== 'string' || !payload.sub.trim() || payload.sub.length > 255 ||
+        typeof payload.email !== 'string' || payload.email.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+      throw new Error('Invalid Google identity');
+    }
+    return { ...payload, email: payload.email.trim().toLowerCase() };
+  } catch (_) {
+    res.status(401).json({ message: 'Google authentication failed' });
+  }
+}
+
+function complete(res, user) {
+  res.json({ result: user, token: user.generateAuthToken() });
+}
+
+function failure(res, error) {
+  if (error.code === 11000) {
+    return res.status(409).json({ message: 'Account already exists or Google account is already linked. Please sign in again.' });
+  }
+  res.status(500).json({ message: 'Unable to complete Google sign-in' });
+}
 
 exports.googleLogin = async (req, res) => {
-  const { token } = req.body; // This is the Google ID token from the frontend
-
+  const payload = await identity(req, res);
+  if (!payload) return;
   try {
-    // Verify the Google token using your utility function
-    const payload = await verifyGoogleToken(token); // Make sure this utility is correctly implemented
-
-    const { email, name, picture } = payload; // Get user info from Google payload
-
-    // Check if a user with this email already exists
-    let user = await User.findOne({ email });
-
+    // Google email addresses can change. Subject is the persistent identity.
+    let user = await User.findOne({ googleSubject: payload.sub });
     if (!user) {
-      // If no user exists, create a new one
-      // For Google users, password is not mandatory per schema, but saving a random hash can be a fallback
-      const randomPassword = crypto.randomBytes(20).toString('hex');
-      const hashedPassword = await bcrypt.hash(randomPassword, 10); // Use 10 rounds for random password
-
-      user = await User.create({
-        name,
-        email,
-        password: hashedPassword, // Store a generated password or leave undefined if schema allows
-        profilePic: picture, // Save Google profile picture URL
-        isGoogleUser: true, // Mark as a Google user
-        // You might set default values for other fields or leave them undefined
-      });
-      console.log('New Google user created:', user.email);
-    } else {
-      // If user exists, update their profile pic or mark as google user if they weren't before
-      if (!user.isGoogleUser) {
-        user.isGoogleUser = true;
-        // You might want to update name/profilePic from Google here too if they change
-        if (picture) user.profilePic = picture;
-        if (name && !user.name) user.name = name; // Optionally update name if not set
-        await user.save();
-        console.log('Existing user linked to Google:', user.email);
-      } else {
-        // Existing Google user logging in
-        console.log('Existing Google user logged in:', user.email);
-        // You might update profile pic/name here on subsequent logins too
-        if (picture) user.profilePic = picture;
-        if (name && !user.name) user.name = name;
-        await user.save(); // Save if any updates were made
+      if (await User.exists({ email: payload.email })) {
+        return res.status(409).json({
+          code: 'GOOGLE_LINK_REQUIRED',
+          message: 'Sign in to your existing account, then link Google.',
+        });
       }
+      const username = payload.email.split('@')[0].replace(/[^a-z0-9_]/g, '').slice(0, 30) + '_' + randomBytes(6).toString('hex');
+      user = await User.create({
+        username,
+        name: typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 200) : username,
+        email: payload.email,
+        password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
+        profilePic: typeof payload.picture === 'string' && payload.picture.startsWith('https://') ? payload.picture : undefined,
+        googleSubject: payload.sub,
+        isGoogleUser: true,
+      });
     }
+    // Preserve the user's local email and profile on subsequent Google logins.
+    complete(res, user);
+  } catch (error) {
+    failure(res, error);
+  }
+};
 
-    // Generate a JWT for the user
-    const jwtToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '1h',
-    });
-
-    // Send back the user info and token
-    res.status(200).json({ result: user, token: jwtToken });
-  } catch (err) {
-    console.error('Google authentication failed:', err); // Log the specific error
-    res
-      .status(401)
-      .json({ message: 'Google authentication failed', error: err.message }); // Provide error detail
+exports.googleLink = async (req, res) => {
+  const payload = await identity(req, res);
+  if (!payload) return;
+  try {
+    if (req.user.email !== payload.email) {
+      return res.status(409).json({ message: 'Choose the Google account with the same email as your signed-in account.' });
+    }
+    // Conditional update and unique index prevent concurrent conflicting links.
+    const user = await User.findOneAndUpdate({
+      _id: req.user._id,
+      $or: [{ googleSubject: { $exists: false } }, { googleSubject: payload.sub }],
+    }, { $set: { googleSubject: payload.sub, isGoogleUser: true } }, { new: true, runValidators: true });
+    if (!user) return res.status(409).json({ message: 'A different Google account is already linked.' });
+    complete(res, user);
+  } catch (error) {
+    failure(res, error);
   }
 };

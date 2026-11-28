@@ -28,6 +28,7 @@ const buddyGroupSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  pendingInvitations: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   invitationLink: {
     type: String,
     trim: true
@@ -43,4 +44,4 @@ const buddyGroupSchema = new mongoose.Schema({
 
 const BuddyGroup = mongoose.model('BuddyGroup', buddyGroupSchema);
 
-module.exports = BuddyGroup; 
+module.exports = BuddyGroup;
