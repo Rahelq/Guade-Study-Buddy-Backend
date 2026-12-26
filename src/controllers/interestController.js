@@ -42,9 +42,16 @@ function filterStatus(status) {
 async function page(req, res, query, who) {
   const { page, limit, skip } = paging(req.query);
   const filter = { ...query, ...filterStatus(req.query.status) };
+  const population = who === 'session'
+    ? {
+        path: 'session',
+        match: await service.visibility(req.user.id),
+        select: '-interestedUsers',
+      }
+    : { path: 'user', select: 'name email' };
   const [interests, totalResults] = await Promise.all([
     Interest.find(filter)
-      .populate(who, who === 'user' ? 'name email' : undefined)
+      .populate(population)
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit),
@@ -72,10 +79,17 @@ exports.getUserNotifications = wrap(async (req, res) => {
     !['true', 'false'].includes(req.query.unreadOnly)
   )
     throw fail(400, 'Invalid unreadOnly');
+  const visibility = await service.visibility(req.user.id);
+  const hiddenGroups = new Set(visibility.group.$nin.map(String));
   const rows = await Interest.find({ user: req.user.id })
-    .populate('session', 'title deletedAt')
+    .populate('session', 'title deletedAt group')
     .select('session notifications');
-  let notifications = rows.flatMap((row) =>
+  // Keep the user's historical notifications for deleted/missing sessions, but
+  // never expose updates from a private group they can no longer access.
+  const visibleRows = rows.filter(
+    row => !row.session?.group || !hiddenGroups.has(String(row.session.group))
+  );
+  let notifications = visibleRows.flatMap((row) =>
     row.notifications.map((item) => ({
       ...item.toObject(),
       sessionTitle: row.session?.title || 'Deleted session',

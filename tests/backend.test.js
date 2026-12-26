@@ -156,3 +156,43 @@ test('connected module workflows, authorization, concurrent capacity, actual soc
   });
   expect(result.checks).toBe(18);
 }, 120000);
+
+
+test('request history and notifications respect private-group membership without exposing participant lists', async () => {
+  await mongoose.connect(replica.getUri(), { autoIndex: false });
+  const User = require('../src/models/User');
+  const BuddyGroup = require('../src/models/BuddyGroup');
+  const StudySession = require('../src/models/StudySession');
+  const Interest = require('../src/models/Interest');
+  const owner = await User.create({ name:'Privacy owner',username:'privacy-history-owner',email:'privacy-owner@example.test',password:'test-only-password' });
+  const student = await User.create({ name:'Privacy member',username:'privacy-history-member',email:'privacy-member@example.test',password:'test-only-password' });
+  let group, session, interest;
+  try {
+    group = await BuddyGroup.create({ name:'Private history test',privacy:'private',creator:owner.id,members:[owner.id,student.id] });
+    session = await StudySession.create({ title:'Private session title',description:'Private description',subject:'Math',courseCode:'TEST101',dateTime:new Date(Date.now()+3600000),duration:30,creator:owner.id,group:group.id,currentParticipants:2,maxParticipants:4,interestedUsers:[{user:student.id,status:'accepted'}] });
+    interest = await Interest.create({ user:student.id,session:session.id,status:'accepted',notifications:[{type:'session_update',message:'Private update after membership change'}] });
+    const app = require('express')();app.use(require('express').json());app.use('/api/interests',require('../src/routes/interestRoutes'));
+    const token = require('jsonwebtoken').sign({userId:student.id,tokenVersion:0},process.env.JWT_SECRET,{expiresIn:'1h'});
+    const get = path => require('supertest')(app).get(path).set('Authorization','Bearer '+token);
+    const before = await get('/api/interests/user');
+    expect(before.status).toBe(200);expect(before.body.interests[0].session.title).toBe('Private session title');
+    expect(before.body.interests[0].session.interestedUsers).toBeUndefined();
+    await BuddyGroup.updateOne({_id:group.id},{$pull:{members:student._id}});
+    const after = await get('/api/interests/user');
+    expect(after.status).toBe(200);expect(after.body.interests[0].session).toBeNull();
+    const hidden = await get('/api/interests/notifications');
+    expect(hidden.status).toBe(200);expect(hidden.body.notifications).toHaveLength(0);expect(hidden.body.unreadCount).toBe(0);
+    await BuddyGroup.updateOne({_id:group.id},{$addToSet:{members:student._id}});
+    const restored = await get('/api/interests/notifications');expect(restored.body.notifications).toHaveLength(1);
+    await StudySession.updateOne({_id:session.id},{$set:{deletedAt:new Date()}});
+    expect((await get('/api/interests/user')).body.interests[0].session).toBeNull();
+    expect((await get('/api/interests/notifications')).body.notifications).toHaveLength(1);
+    await StudySession.deleteOne({_id:session.id});
+    expect((await get('/api/interests/notifications')).body.notifications[0].sessionTitle).toBe('Deleted session');
+  } finally {
+    if(interest)await Interest.deleteOne({_id:interest.id});
+    if(session)await StudySession.deleteOne({_id:session.id});
+    if(group)await BuddyGroup.deleteOne({_id:group.id});
+    await User.deleteMany({_id:{$in:[owner._id,student._id]}});
+  }
+}, 30000);

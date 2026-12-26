@@ -102,9 +102,9 @@ const interestRows = [
 ];
 add('/api/interests', [
   ...interestRows,
-  ['GET', '/user', 'List your session interests.', page + ' Optional status filter.', '200: { interests, totalPages, currentPage, totalResults }'],
+  ['GET', '/user', 'List your session interests.', page + ' Optional status filter.', '200: { interests, totalPages, currentPage, totalResults }; inaccessible/deleted sessions populate as null, and session participant lists are excluded.'],
   ['DELETE', '/:sessionId', 'Cancel your own interest and release an accepted place.', '{}', '200: { message }'],
-  ['GET', '/notifications', 'Read your stored interest/session notifications.', page + ' Optional unreadOnly=true|false.', '200: { notifications, totalPages, currentPage, totalResults, unreadCount }'],
+  ['GET', '/notifications', 'Read your stored interest/session notifications; private-group updates require current membership.', page + ' Optional unreadOnly=true|false.', '200: { notifications, totalPages, currentPage, totalResults, unreadCount }'],
   ['PUT', '/notifications/read', 'Mark your own notifications as read.', '{ "notificationIds": ["<notification ID>"] }', '200: { message, updatedCount }; maximum 100 IDs.'],
 ]);
 add('/api/sessions', [

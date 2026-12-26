@@ -202,3 +202,8 @@ Manual RTC helper prepared on 2026-11-19: `npm run agora:test-call` starts a loo
 - /api/health returned HTTP 200 with database:connected.
 - Real Gmail SMTP verification failed at certificate validation. No email was sent. Google/Agora configuration remains empty and real provider login/calls remain unverified.
 - No branch, commit, push, Render service or deployment was created.
+
+
+## Mobile integration privacy correction (2026-12-27)
+
+Personal request history now applies the same active-session/private-group visibility check as normal session reads, and strips the nested interestedUsers list. An inaccessible/deleted session is null while the user's own request/status remains paginated. Session notifications exclude private-group updates after membership is lost; historical notifications for deleted or missing sessions remain readable when not hidden by a current private-group policy. The regression test verifies member access, participant-list redaction, removal, re-addition, logical deletion and legacy missing references with an actual temporary MongoDB replica set. This is a backend code change and must be deployed to Render before the production API has this protection.
