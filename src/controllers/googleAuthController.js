@@ -94,7 +94,7 @@ exports.googleLink = async (req, res) => {
     const user = await User.findOneAndUpdate({
       _id: req.user._id,
       $or: [{ googleSubject: { $exists: false } }, { googleSubject: payload.sub }],
-    }, { $set: { googleSubject: payload.sub, isGoogleUser: true } }, { new: true, runValidators: true });
+    }, { $set: { googleSubject: payload.sub, isGoogleUser: true } }, { returnDocument: 'after', runValidators: true });
     if (!user) return res.status(409).json({ message: 'A different Google account is already linked.' });
     complete(res, user);
   } catch (error) {

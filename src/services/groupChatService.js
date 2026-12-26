@@ -16,7 +16,7 @@ async function create(groupId, sender, payload) {
   await mongoose.connection.transaction(async session => {
     const group = await BuddyGroup.findOneAndUpdate(
       { _id: id(groupId, 'group ID'), members: sender },
-      { $set: { updatedAt: new Date() } }, { new: true, session }
+      { $set: { updatedAt: new Date() } }, { returnDocument: 'after', session }
     );
     if (!group) throw fail(403, 'Group membership required');
     [message] = await Message.create([{ group: group._id, sender, message: text }], { session });

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --use-system-ca server.js",
     "dev": "nodemon --exec \"node --use-system-ca\" server.js",
-    "test": "jest",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "resources:inspect": "node --use-system-ca scripts/resources-maintenance.js",
     "resources:test-storage": "node --use-system-ca scripts/resources-storage-smoke.js",
     "resources:test-live": "node --use-system-ca scripts/resources-live-check.js",
@@ -36,7 +36,7 @@
     "express-validator": "^7.2.1",
     "google-auth-library": "^10.9.1",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^7.8.13",
+    "mongoose": "^9.13.6",
     "morgan": "^1.10.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.5.0",

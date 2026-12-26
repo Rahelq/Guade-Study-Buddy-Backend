@@ -59,7 +59,7 @@ exports.likePost = wrap(async (req, res) => {
     liked
       ? { $pull: { likes: req.user.id } }
       : { $addToSet: { likes: req.user.id } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) throw fail(404, 'Post not found');
   res.json({
@@ -72,7 +72,7 @@ exports.addComment = wrap(async (req, res) => {
   const post = await Post.findByIdAndUpdate(
     id(req.params.id, 'post ID'),
     { $push: { comments: { user: req.user.id, text } } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).populate('comments.user', 'name profilePic');
   if (!post) throw fail(404, 'Post not found');
   res.status(201).json(post.comments[post.comments.length - 1]);
@@ -108,7 +108,7 @@ exports.sharePost = wrap(async (req, res) => {
   const post = await Post.findByIdAndUpdate(
     id(req.params.id, 'post ID'),
     { $inc: { shares: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!post) throw fail(404, 'Post not found');
   res.json({ message: 'Post shared successfully', shares: post.shares });

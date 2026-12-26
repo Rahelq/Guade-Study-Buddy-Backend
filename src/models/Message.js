@@ -25,9 +25,8 @@ const messageSchema = new Schema(
 
 messageSchema.index({ sender: 1, recipient: 1, timestamp: -1 });
 messageSchema.index({ group: 1, timestamp: -1, _id: -1 });
-messageSchema.pre('validate', function (next) {
+messageSchema.pre('validate', function () {
   if (Boolean(this.recipient) === Boolean(this.group)) this.invalidate('recipient', 'Choose either a recipient or a group');
-  next();
 });
 const Message = mongoose.model('Message', messageSchema);
 
