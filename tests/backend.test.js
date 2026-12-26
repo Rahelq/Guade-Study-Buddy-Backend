@@ -196,3 +196,28 @@ test('request history and notifications respect private-group membership without
     await User.deleteMany({_id:{$in:[owner._id,student._id]}});
   }
 }, 30000);
+
+
+test('Google verification diagnostics classify failures without echoing provider credentials', async () => {
+  process.env.GOOGLE_CLIENT_ID = 'isolated-test-client.apps.googleusercontent.com';
+  const verify = require('../src/utils/googleAuth').verifyGoogleToken;
+  const marker = 'PRIVATE_PROVIDER_TOKEN_MUST_NOT_BE_LOGGED';
+  verify.mockRejectedValueOnce(new Error('Wrong recipient in token: ' + marker));
+  const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const app = require('express')();
+    app.use(require('express').json());
+    app.use('/api/auth', require('../src/routes/googleAuthRoutes'));
+    const response = await require('supertest')(app).post('/api/auth/google-login').send({token:'invalid-test-token'});
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({message:'Google authentication failed'});
+    const logged = JSON.stringify(warning.mock.calls);
+    expect(logged).toContain('audience_mismatch');
+    expect(logged).not.toContain(marker);
+    expect(logged).not.toContain('invalid-test-token');
+  } finally {
+    warning.mockRestore();
+    verify.mockReset();
+    delete process.env.GOOGLE_CLIENT_ID;
+  }
+});

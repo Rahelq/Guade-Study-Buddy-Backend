@@ -80,3 +80,8 @@ as part of this backend work.
 
 References: [Google server verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token),
 [Flutter Android integration](https://pub.dev/packages/google_sign_in_android).
+
+
+## Android integration diagnostics (2026-12-27)
+
+The Android app uses com.guade.studybuddy and the existing web client ID as serverClientId; the Android OAuth client is registered separately by package and signing certificate. A native token/configuration check confirmed the expected audience, issuer, verified-email flag and valid lifetime, but deployed Google verification still returned 401 while runtime configuration was being checked. Verification failures now log only a bounded reason category and allow-listed error type, never token/payload/email/raw provider errors. Categories distinguish audience, timing, issuer, signature and certificate-fetch/trust failures. The public response remains the same generic 401. A regression test ensures a provider error containing a synthetic secret cannot leak into diagnostics. This logging change needs deployment before Render can show the classification.

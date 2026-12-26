@@ -24,7 +24,19 @@ async function identity(req, res) {
       throw new Error('Invalid Google identity');
     }
     return { ...payload, email: payload.email.trim().toLowerCase() };
-  } catch (_) {
+  } catch (error) {
+    // Classify the failure without logging the ID token, payload, email or raw
+    // provider error (which can contain credential material).
+    const detail = typeof error?.message === 'string' ? error.message : '';
+    const reason = /audience|recipient/i.test(detail) ? 'audience_mismatch'
+      : /expired|used too late|used too early/i.test(detail) ? 'token_time'
+      : /issuer/i.test(detail) ? 'issuer_mismatch'
+      : /signature/i.test(detail) ? 'signature_verification'
+      : /certificate|certs|pem|fetch|socket|network|ENOTFOUND|ECONN|TLS|SSL/i.test(detail) ? 'certificate_fetch_or_trust'
+      : detail === 'Invalid Google identity' ? 'invalid_identity_fields'
+      : 'verification_failed';
+    const errorType = ['Error', 'GaxiosError', 'FetchError', 'TypeError', 'AggregateError'].includes(error?.name) ? error.name : 'Error';
+    console.warn('Google identity verification rejected', { reason, errorType });
     res.status(401).json({ message: 'Google authentication failed' });
   }
 }
