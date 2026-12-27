@@ -29,7 +29,7 @@ exports.getPosts = wrap(async (req, res) => {
 });
 exports.getPostById = wrap(async (req, res) => {
   const post = await load(req.params.id);
-  await post.populate('user', 'name profilePic');
+  await post.populate([{ path: 'user', select: 'name profilePic' }, { path: 'comments.user', select: 'name profilePic' }]);
   res.json(post);
 });
 exports.updatePost = wrap(async (req, res) => {

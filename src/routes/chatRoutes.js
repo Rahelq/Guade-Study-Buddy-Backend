@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const controller = require('../controllers/chatController');
 router.use(require('../middleware/authMiddleware'));
+router.get('/conversations', controller.getConversations);
 router.get('/messages', controller.getMessages);
 router.post('/messages', controller.sendMessage);
 router.get('/groups/:groupId/messages', controller.getGroupMessages);

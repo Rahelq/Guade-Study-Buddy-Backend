@@ -50,6 +50,7 @@ add('/api/buddies', [
   ['GET', '/:userId', 'Read a public buddy profile and visible hosted sessions.', page, '200: { user, sessions }'],
 ]);
 add('/api/chat', [
+  ['GET', '/conversations', 'List only your direct-message conversations, most recent first. Group messages are excluded.', 'Query: page, limit. No body.', '200: [{ _id: peerId, peer: { _id, name, username }, lastMessage: { _id, sender, recipient, message, timestamp } }]. Deleted peers are omitted. No unread or read-receipt state is provided.'],
   ['GET', '/messages', 'Read your private conversation with a user.', 'Required query: recipientId=<user ID>. ' + page, '200: message[]; chronological within a newest-first page.'],
   ['POST', '/messages', 'Persist a direct message and broadcast it to the sender/recipient.', '{ "recipientId": "<other user ID>", "message": "Hello" }', '201: message with sender, recipient, message, _id and timestamps.'],
   ['GET', '/groups/:groupId/messages', 'Read shared group history, including messages before you joined.', page, '200: message[] with sender metadata.', 'Bearer JWT; current group member'],
